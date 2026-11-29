@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hypothesis Test Assembly Line · Math 1342</title>
+<style>
+:root{
+  --paper:#F3F1E7; --sheet:#FBFAF4; --card:#FFFFFF; --rule:#D8D3C2; --ink:#14213D; --ink-soft:#4F586C;
+  --blue:#1F4E9C; --blue-soft:#E4EBF7; --on-blue:#FFFFFF; --ok:#22603C; --ok-soft:#E2EFE7; --no:#A31F1C; --no-soft:#F7E4E3; --gold:#B58B15; --gold-soft:#F6EED5;
+  --serif:Georgia,'Iowan Old Style','Times New Roman',serif; --sans:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace; color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --paper:#151A22; --sheet:#1B212B; --card:#212834; --rule:#38414F; --ink:#E8EBF1; --ink-soft:#A7B0BF;
+  --blue:#8FB0EC; --blue-soft:#24324A; --on-blue:#0F1724; --ok:#7BD3A0; --ok-soft:#1E3529; --no:#F29A92; --no-soft:#3A2224; --gold:#E0BC5A; --gold-soft:#3A3220; color-scheme:dark;}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16.5px;line-height:1.45}
+.wrap{max-width:1400px;margin:0 auto;padding:14px 18px 40px}
+header.top{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;border-bottom:3px double var(--ink);padding:4px 0 10px;margin-bottom:14px;flex-wrap:wrap}
+h1{font-family:var(--serif);font-size:28px;margin:0;line-height:1.1}
+h1 small{display:block;font-family:var(--mono);font-size:12.5px;font-weight:400;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}
+.meta{font-family:var(--mono);font-size:14px;color:var(--ink-soft)}
+.meta b{color:var(--ink)}
+h2{font-family:var(--serif);font-size:23px;margin:0 0 8px}
+h3{font-family:var(--serif);font-size:18px;margin:14px 0 6px}
+.panel{background:var(--sheet);border:1px solid var(--rule);border-radius:4px;padding:18px 20px}
+.lede{color:var(--ink-soft);margin:0 0 12px}
+.btn{font:inherit;font-weight:600;padding:9px 18px;border-radius:6px;border:1px solid var(--blue);background:var(--blue);color:var(--on-blue);cursor:pointer}
+.btn.quiet{background:transparent;color:var(--blue)}
+.btn:disabled{opacity:.5;cursor:default}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hidden{display:none!important}
+.setup{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}
+@media (max-width:900px){.setup{grid-template-columns:1fr}}
+fieldset{border:1px solid var(--rule);border-radius:4px;padding:10px 14px 12px;margin:0 0 12px}
+legend{font-weight:700;padding:0 6px}
+.chk{display:flex;gap:9px;align-items:flex-start;margin:5px 0;cursor:pointer}
+.chk input{width:18px;height:18px;margin-top:3px;flex:0 0 auto}
+.chk small{display:block;color:var(--ink-soft);font-size:14px}
+.kgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+@media (max-width:600px){.kgrid{grid-template-columns:1fr}}
+.how ol{margin:6px 0 0;padding-left:22px}.how li{margin:5px 0}
+/* game bar */
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.bar .info{font-family:var(--mono);font-size:14px;color:var(--ink-soft)}
+.bar .info b{color:var(--ink)}
+.msg{margin:0 0 12px;padding:9px 13px;border-radius:0 4px 4px 0;border-left:4px solid var(--blue);background:var(--blue-soft);font-size:15.5px}
+.msg.ok{border-left-color:var(--ok);background:var(--ok-soft)}
+.msg.no{border-left-color:var(--no);background:var(--no-soft)}
+.msg:empty{display:none}
+/* board */
+.game{display:grid;grid-template-columns:1fr 310px;gap:16px;align-items:start}
+.board{display:grid;gap:12px}
+.board.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.board.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.board.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.col{background:var(--sheet);border:1px solid var(--rule);border-radius:4px;padding:10px;display:grid;gap:7px;align-content:start}
+.scen{background:var(--card);border:2px solid var(--ink);border-radius:6px;padding:10px 12px;font-family:var(--serif);font-size:15.5px;line-height:1.4}
+.scen .tl{display:block;font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:4px}
+.slot{font:inherit;text-align:left;width:100%;min-height:54px;border:2px dashed var(--rule);border-radius:6px;background:transparent;color:var(--ink-soft);padding:6px 8px;cursor:pointer;display:block}
+.slot .lab{display:block;font-family:var(--mono);font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:3px}
+.slot.filled{border-style:solid;border-color:var(--rule);background:var(--card);padding:0;overflow:hidden}
+.slot.filled .lab{padding:5px 8px 0;margin:0}
+.slot.target{border-color:var(--blue);background:var(--blue-soft)}
+.slot.drop{border-color:var(--gold);background:var(--gold-soft)}
+.slot .card{border:0;border-radius:0;box-shadow:none;margin:0;width:100%}
+/* cards */
+.card{white-space:pre-line;font:inherit;display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1.5px solid var(--rule);border-radius:6px;padding:7px 9px;font-size:14.5px;line-height:1.35;cursor:grab;box-shadow:0 1px 0 var(--rule);overflow-wrap:anywhere}
+.card.sel{outline:3px solid var(--blue);outline-offset:-3px;background:var(--blue-soft)}
+.card.right{background:var(--ok-soft);cursor:default}
+.card.wrong{background:var(--no-soft)}
+.card.fixed{background:var(--gold-soft)}
+.card .mark{float:right;font-weight:700;margin-left:6px}
+.card.right .mark{color:var(--ok)} .card.wrong .mark{color:var(--no)}
+.pile{position:sticky;top:10px;background:var(--sheet);border:1px solid var(--rule);border-radius:4px;padding:10px;max-height:calc(100vh - 20px);overflow:auto}
+.pile h3{margin:0 0 4px;font-size:16px;display:flex;justify-content:space-between}
+.pile h3 span{font-family:var(--mono);font-size:13px;font-weight:400;color:var(--ink-soft)}
+.pile .note{font-size:13px;color:var(--ink-soft);margin:0 0 8px}
+.pilecards{display:grid;gap:7px;min-height:60px;padding:4px;border-radius:6px}
+.pilecards.drop{background:var(--gold-soft)}
+.pile.target .pilecards{background:var(--blue-soft)}
+@media (max-width:1100px){
+  .game{grid-template-columns:1fr}
+  .board.n3,.board.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pile{position:fixed;left:0;right:0;bottom:0;top:auto;max-height:36vh;border-radius:8px 8px 0 0;z-index:5;box-shadow:0 -4px 16px rgba(0,0,0,.15)}
+  .pilecards{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+  body.playing{padding-bottom:38vh}
+}
+@media (max-width:680px){ .board.n2,.board.n3,.board.n4{grid-template-columns:1fr} .pilecards{grid-template-columns:1fr} }
+/* results */
+.decoys{margin-top:14px}
+.dc{border-top:1px solid var(--rule);padding:9px 0}
+.dc .t{font-family:var(--mono);font-size:14px;background:var(--no-soft);border-radius:4px;padding:4px 8px;display:inline-block}
+.dc .w{margin:4px 0 0}
+.stars{font-size:22px;letter-spacing:2px;color:var(--gold)}
+.kbd{font-family:var(--mono);font-size:12.5px;color:var(--ink-soft);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1><small>Math 1342 · Unit IV review</small>Hypothesis Test Assembly Line</h1>
+    <div class="meta" id="meta"></div>
+  </header>
+  <main id="app" aria-live="polite"></main>
+</div>
+<script>
+/* ===========================================================================
+   REASONABLE DOUBT — shared puzzle engine (Math 1342, Exam IV review)
+   Every lock generates a fresh problem on each load, so this file is the
+   single source of statistical truth. It is tested standalone by test.js
+   (against SciPy values) and then inlined verbatim into each room page.
+   Test statistics and p-values are computed the way the course applets do:
+   one-proportion SE uses p0, two-proportion SE uses the pooled p-hat, and the
+   two-sample t-test uses Welch's df rounded down.
+   =========================================================================== */
+
+/* ---------- small helpers ---------- */
+const RI = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;   /* inclusive */
+const RF = (a, b, d) => +(a + Math.random() * (b - a)).toFixed(d);   /* random decimal */
+const PICK = a => a[Math.floor(Math.random() * a.length)];
+const SHUF = a => { for (let i = a.length - 1; i > 0; i--) { const j = RI(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const MINUS = '−';
+const sgn = n => (n < 0 ? MINUS + Math.abs(n) : String(n));
+const r2 = x => (Math.round(x * 100) / 100).toFixed(2).replace('-', MINUS);
+const r4 = x => (Math.round(x * 10000) / 10000).toFixed(4);
+const pTxt = p => (p < 0.0001 ? 'less than 0.0001' : r4(p));
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+const trim0 = x => String(+(+x).toFixed(4));
+const sum = a => a.reduce((s, x) => s + x, 0);
+const mean = a => sum(a) / a.length;
+const sd = a => { const m = mean(a); return Math.sqrt(sum(a.map(x => (x - m) * (x - m))) / (a.length - 1)); };
+
+/* ---------- distributions ---------- */
+/* complementary error function (Numerical Recipes erfcc, |error| < 1.2e-7) */
+function erfc(x) {
+  const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+  const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+    t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+  return x >= 0 ? r : 2 - r;
+}
+const normCDF = z => 0.5 * erfc(-z / Math.SQRT2);
+function logGamma(x) {
+  const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+  let y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+  let ser = 1.000000000190015; for (let j = 0; j < 6; j++) ser += c[j] / ++y;
+  return -tmp + Math.log(2.5066282746310005 * ser / x);
+}
+/* regularized incomplete beta I_x(a, b), continued fraction */
+function betacf(a, b, x) {
+  const FPMIN = 1e-300; let qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+  if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; let h = d;
+  for (let m = 1; m <= 300; m++) {
+    const m2 = 2 * m; let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+    d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN; d = 1 / d; h *= d * c;
+    aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+    d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN; d = 1 / d;
+    const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-14) break;
+  }
+  return h;
+}
+function betai(a, b, x) {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const bt = Math.exp(logGamma(a + b) - logGamma(a) - logGamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+}
+function tCDF(t, df) { const p = 0.5 * betai(df / 2, 0.5, df / (df + t * t)); return t > 0 ? 1 - p : p; }
+/* upper tail of chi-square: regularized gamma Q(k/2, x/2) */
+function gammaQ(a, x) {
+  if (x <= 0) return 1;
+  if (x < a + 1) {                                   /* series for P, then 1 - P */
+    let ap = a, s = 1 / a, del = s;
+    for (let n = 0; n < 500; n++) { ap++; del *= x / ap; s += del; if (Math.abs(del) < Math.abs(s) * 1e-15) break; }
+    return 1 - s * Math.exp(-x + a * Math.log(x) - logGamma(a));
+  }
+  let b = x + 1 - a, c = 1e300, d = 1 / b, h = d;     /* continued fraction for Q */
+  for (let i = 1; i < 500; i++) {
+    const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300;
+    c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-15) break;
+  }
+  return Math.exp(-x + a * Math.log(x) - logGamma(a)) * h;
+}
+const chiSF = (x, df) => gammaQ(df / 2, x / 2);
+/* p-value for a z or t statistic, by the sign in Ha */
+function pFromStat(stat, sign, df) {
+  const cdf = df ? tCDF(stat, df) : normCDF(stat);
+  return sign === '<' ? cdf : sign === '>' ? 1 - cdf : 2 * Math.min(cdf, 1 - cdf);
+}
+
+/* ---------- answer parsing ---------- */
+function parseNum(s) {
+  const t = String(s == null ? '' : s).trim().replace(/[−–—]/g, '-').replace(/\s+/g, '').replace(/^\+/, '');
+  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(t)) {
+    const m = t.match(/^(-?\d+)\/(\d+)$/); if (m && +m[2] !== 0) return +m[1] / +m[2];
+    return NaN;
+  }
+  return parseFloat(t);
+}
+const numEq = (s, v, tol) => { const x = parseNum(s); return !isNaN(x) && Math.abs(x - v) <= (tol == null ? 1e-9 : tol) + 1e-12; };
+const statEq = (s, v) => numEq(s, v, 0.011);                 /* test statistics: 2 decimals is enough */
+const expEq = (s, v) => numEq(s, v, 0.011);                  /* expected counts */
+/* p-values: right to about 3 decimals; a tiny p may be typed as 0 or 0.0001 */
+function pEq(s, p) {
+  const x = parseNum(s); if (isNaN(x) || x < 0 || x > 1) return false;
+  if (p < 0.0005) return x <= 0.0006;
+  return Math.abs(x - p) <= Math.max(0.0011, 0.01 * p);
+}
+/* multiple choice: the field remembers its right option text */
+const mc = (label, right, wrong) => ({ type: 'mc', label, options: SHUF([right].concat(wrong)), check: v => v === right, show: right });
+const signOpts = (lhs, rhs, right) => {
+  const all = ['<', '>', '≠', '='].map(s => lhs + ' ' + s + ' ' + rhs);
+  return mc('The alternative hypothesis H<sub>a</sub>', lhs + ' ' + right + ' ' + rhs, all.filter(x => x !== lhs + ' ' + right + ' ' + rhs));
+};
+const TAILWORD = { '<': 'left-tail', '>': 'right-tail', '≠': 'two-tail' };
+const DIRWORD = { '<': 'less than', '>': 'greater than', '≠': 'different from' };
+
+
+const fr = (a, b) => a + '/' + b;
+const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) { [a, b] = [b, a % b]; } return a || 1; };
+const frac = (a, b) => { const g = gcd(a, b); return (a / g) + '/' + (b / g); };
+const p4 = x => (Math.round(x * 10000) / 10000).toFixed(4);
+const probEq = (s, v) => numEq(s, v, 0.0006);                     /* a probability to 4 places, or an exact fraction */
+const dec2Eq = (s, v) => numEq(s, v, 0.0051);                     /* to 2 places, or an exact fraction */
+const money2 = x => (x < 0 ? '−$' : '$') + Math.abs(x).toFixed(2);
+const moneyEq = (s, v) => { const t = String(s).replace(/\$/g, '').replace(/^\s*[−–—]/, '-').replace(/^-\s*/, '-'); return numEq(t, v, 0.0051); };
+function normInv(p) { let lo = -10, hi = 10; for (let i = 0; i < 100; i++) { const m = (lo + hi) / 2; if (normCDF(m) < p) lo = m; else hi = m; } return (lo + hi) / 2; }
+function tInv(p, df) { let lo = -60, hi = 60; for (let i = 0; i < 120; i++) { const m = (lo + hi) / 2; if (tCDF(m, df) < p) lo = m; else hi = m; } return (lo + hi) / 2; }
+const r1 = x => (Math.round(x * 10) / 10).toFixed(1);
+/* a normal probability between a and b: accept the applet's exact answer or the table answer with z rounded to 2 places */
+function normBetween(a, b, mu, s) {
+  const exact = normCDF((b - mu) / s) - normCDF((a - mu) / s);
+  const rz = z => Math.round(z * 100) / 100;
+  const table = normCDF(rz((b - mu) / s)) - normCDF(rz((a - mu) / s));
+  return { exact, table, check: v => numEq(v, exact, 0.0011) || numEq(v, table, 0.0011) };
+}
+/* medians of the halves (median excluded), and the applet's position method, for the agreement check */
+function quartilesHalves(s) {
+  const n = s.length, med = a => (a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2);
+  return [med(s.slice(0, Math.floor(n / 2))), med(s), med(s.slice(Math.ceil(n / 2)))];
+}
+function quartilesInc(s) {
+  const q = f => { const pos = f * (s.length - 1), lo = Math.floor(pos), hi = Math.ceil(pos); return s[lo] + (s[hi] - s[lo]) * (pos - lo); };
+  return [q(0.25), q(0.5), q(0.75)];
+}
+
+
+/* ===========================================================================
+   HYPOTHESIS TEST ASSEMBLY LINE — card generators (Math 1342, Unit IV)
+   Each generator builds one complete test as seven linked cards:
+     test · hyp · cond · stat · pval · dec · concl
+   plus one decoy: a card that looks like it belongs in one of those slots
+   but carries a common mistake. Numbers link the cards (the decision quotes
+   the p-value, the p-value quotes the statistic and the tail), so a careful
+   student can rebuild each test without recomputing everything.
+   Course conventions: one-proportion SE uses p0; the normality check uses p0
+   with np0 and n(1 − p0) ≥ 10; two-proportion SE uses the pooled p̂; two-sample
+   t uses Welch's df rounded down; z, t and χ² are shown to 2 places and the
+   p-value is computed from that shown value; probabilities to 4 places;
+   claims about proportions are stated in percent form.
+   =========================================================================== */
+const SLOTS = [
+  { id: 'test', name: 'Test' }, { id: 'hyp', name: 'Hypotheses' }, { id: 'cond', name: 'Conditions' },
+  { id: 'stat', name: 'Test statistic' }, { id: 'pval', name: 'p-value' }, { id: 'dec', name: 'Decision' }, { id: 'concl', name: 'Conclusion' }
+];
+const KINDS = [
+  { id: 'zmean', name: 'z-test for one mean (σ known)' }, { id: 'tmean', name: 't-test for one mean (σ unknown)' }, { id: 'prop1', name: 'One-proportion z-test' },
+  { id: 'prop2', name: 'Two-proportion z-test' }, { id: 'twot', name: 'Two-sample t-test (independent)' }, { id: 'paired', name: 'Matched-pairs t-test (dependent)' },
+  { id: 'gof', name: 'Chi-square goodness-of-fit test' }, { id: 'indep', name: 'Chi-square test of independence' }
+];
+const kindName = id => KINDS.find(k => k.id === id).name;
+const RJ = (a, b) => RI(Math.ceil(a), Math.floor(b));
+const SUBD = '₀₁₂₃₄₅₆₇₈₉';
+const sub = n => String(n).split('').map(c => SUBD[+c]).join('');
+const f2 = x => r2(x);                                  /* statistic to 2 places, with a real minus sign */
+const f4 = x => p4(x);
+const pShow = p => p < 0.0001 ? '< 0.0001' : f4(p);
+const pTail = p => p < 0.0001 ? ' < 0.0001' : ' = ' + f4(p);          /* “= 0.0123” or “< 0.0001” after a P(…) */
+const pctTxt = p => Math.round(p * 100) + '%';
+const DIRW = { '<': 'less than', '>': 'greater than', '≠': 'different from' };
+const ALPHAS = [0.05, 0.05, 0.01, 0.10];
+const aTxt = a => a === 0.1 ? '0.10' : String(a);
+/* the p-value from a shown (rounded) statistic */
+function pOf(stat, sign, df, chi) {
+  if (chi) return chiSF(stat, df);
+  const cdf = df ? tCDF(stat, df) : normCDF(stat);
+  return sign === '<' ? cdf : sign === '>' ? 1 - cdf : 2 * Math.min(cdf, 1 - cdf);
+}
+/* p-value card text, and the wrong-tail (or undoubled) version for a decoy */
+function pCards(stat, sign, df, chi) {
+  const V = chi ? 'χ²' + sub(df) : df ? 't' + sub(df) : 'Z', s = f2(stat), p = pOf(stat, sign, df, chi);
+  let right, wrong, wrongWhy;
+  if (chi) { right = 'p-value = P(' + V + ' > ' + s + ')' + pTail(p); wrong = 'p-value = P(' + V + ' < ' + s + ')' + pTail(1 - p); wrongWhy = 'A chi-square p-value is always the area to the right of the statistic.'; }
+  else if (sign === '≠') { right = 'p-value = 2 × P(' + V + ' > ' + f2(Math.abs(stat)) + ')' + pTail(p); wrong = 'p-value = P(' + V + ' > ' + f2(Math.abs(stat)) + ')' + pTail(p / 2); wrongWhy = 'Hₐ uses ≠, so the one-tail area must be doubled.'; }
+  else { const other = sign === '<' ? '>' : '<'; right = 'p-value = P(' + V + ' ' + sign + ' ' + s + ')' + pTail(p); wrong = 'p-value = P(' + V + ' ' + other + ' ' + s + ')' + pTail(1 - p); wrongWhy = 'The p-value is the area in the direction of Hₐ (' + sign + '), not the other tail.'; }
+  return { p, right, wrong, wrongWhy };
+}
+function decCards(p, alpha) {
+  const rej = p < alpha, ps = pShow(p), cmp = rej ? ' < ' : ' > ';
+  return { rej, right: 'p-value ' + ps + cmp + 'α = ' + aTxt(alpha) + ', so ' + (rej ? 'reject H₀.' : 'fail to reject H₀.'),
+    wrong: rej ? 'p-value ' + ps + ' < α = ' + aTxt(alpha) + ', so fail to reject H₀.' : 'p-value ' + ps + ' > α = ' + aTxt(alpha) + ', so accept H₀.',
+    wrongWhy: rej ? 'When the p-value is below α, the decision is to reject H₀.' : 'We never “accept” H₀; with p > α we fail to reject it.' };
+}
+/* choose a statistic that lands clearly on one side of α (and not too close to it) */
+const clearOf = (p, alpha) => Math.abs(p - alpha) > Math.max(0.006, alpha * 0.15) && p > 0.00005;
+/* each test is set up to reject or not with equal chance, so the decision itself is never a giveaway */
+const fits = (p, alpha, want) => clearOf(p, alpha) && (p < alpha) === want;
+
+const AG = {};
+/* ---- z for one mean, σ known ---- */
+AG.zmean = function () {
+  const want = Math.random() < 0.5;
+  const c = PICK([['A juice machine is set to fill bottles with a mean of', 'mL', 500, 6, 'the mean fill', 'bottles'], ['A bakery says its sourdough loaves weigh on average', 'grams', 680, 15, 'the mean loaf weight', 'loaves'],
+    ['A clinic advertises a mean wait time of', 'minutes', 35, 12, 'the mean wait time', 'patients'], ['A company rates its light bulbs at a mean life of', 'hours', 1200, 90, 'the mean bulb life', 'bulbs']]);
+  const mu0 = c[2], s = c[3], sign = PICK(['<', '>', '≠']), alpha = PICK(ALPHAS), n = PICK([30, 36, 40, 45, 50, 64]), se = s / Math.sqrt(n), dp = s >= 10 ? 1 : 2;
+  let xb, z, p; do { xb = +(mu0 + (sign === '<' ? -1 : sign === '>' ? 1 : PICK([-1, 1])) * RF(0.3, 3.9, 2) * se).toFixed(dp); z = z2r((xb - mu0) / se); p = pOf(z, sign); } while (!fits(p, alpha, want));
+  const P = pCards(z, sign), D = decCards(p, alpha), what = c[4] + ' is ' + DIRW[sign] + ' ' + mu0 + ' ' + c[1];
+  return { kind: 'zmean', alpha,
+    scenario: c[0] + ' ' + mu0 + ' ' + c[1] + ' (σ = ' + s + ' ' + c[1] + ', known from long experience). A random sample of ' + n + ' ' + c[5] + ' has x̄ = ' + xb + '. Test whether ' + what + '. Use α = ' + aTxt(alpha) + '.',
+    cards: { test: kindName('zmean'), hyp: 'H₀: μ = ' + mu0 + '\nHₐ: μ ' + sign + ' ' + mu0,
+      cond: 'σ is known and n = ' + n + ' ≥ 30, so x̄ is approximately normal.',
+      stat: 'z = (' + xb + ' − ' + mu0 + ') / (' + s + '/√' + n + ') = ' + f2(z), pval: P.right, dec: D.right,
+      concl: 'There is ' + (D.rej ? '' : 'not ') + 'enough evidence that ' + what + '.' },
+    decoys: [{ slot: 'test', text: kindName('tmean'), why: 'σ is known here, so the test is a z-test, not a t-test.' }, { slot: 'pval', text: P.wrong, why: P.wrongWhy }, decoyDec(D)],
+    meta: { kind: 'zmean', mu0, s, n, xb, sign, z, p } };
+};
+/* ---- t for one mean ---- */
+AG.tmean = function () {
+  const want = Math.random() < 0.5;
+  const c = PICK([['A study app claims students use it an average of', 'minutes a day', 45, 'the mean daily use', 'students'], ['A coffee shop says its drinks are served in an average of', 'seconds', 150, 'the mean serving time', 'orders'],
+    ['A gym says members work out an average of', 'hours a week', 4.5, 'the mean workout time', 'members'], ['A city claims its buses arrive an average of', 'minutes late', 6, 'the mean lateness', 'arrivals']]);
+  const mu0 = c[2], sign = PICK(['<', '>', '≠']), alpha = PICK(ALPHAS), n = RJ(10, 40), df = n - 1, s = +(mu0 * RF(0.15, 0.35, 2)).toFixed(mu0 < 10 ? 2 : 1), se = s / Math.sqrt(n), dp = mu0 < 10 ? 2 : 1;
+  let xb, t, p; do { xb = +(mu0 + (sign === '<' ? -1 : sign === '>' ? 1 : PICK([-1, 1])) * RF(0.3, 4.8, 2) * se).toFixed(dp); t = z2r((xb - mu0) / se); p = pOf(t, sign, df); } while (!fits(p, alpha, want));
+  const P = pCards(t, sign, df), D = decCards(p, alpha), what = c[3] + ' is ' + DIRW[sign] + ' ' + mu0 + ' ' + c[1];
+  return { kind: 'tmean', alpha,
+    scenario: c[0] + ' ' + mu0 + ' ' + c[1] + '. A random sample of ' + n + ' ' + c[4] + ' has x̄ = ' + xb + ' and s = ' + s + '. Test whether ' + what + '. Use α = ' + aTxt(alpha) + '.',
+    cards: { test: kindName('tmean'), hyp: 'H₀: μ = ' + mu0 + '\nHₐ: μ ' + sign + ' ' + mu0,
+      cond: n >= 30 ? 'σ is unknown; n = ' + n + ' ≥ 30, so x̄ is approximately normal.' : 'σ is unknown; n = ' + n + ' < 30, so assume the population is roughly normal.',
+      stat: 't = (' + xb + ' − ' + mu0 + ') / (' + s + '/√' + n + ') = ' + f2(t) + ', df = ' + df, pval: P.right, dec: D.right,
+      concl: 'There is ' + (D.rej ? '' : 'not ') + 'enough evidence that ' + what + '.' },
+    decoys: [{ slot: 'stat', text: 't = (' + xb + ' − ' + mu0 + ') / (' + s + '/√' + n + ') = ' + f2(t) + ', df = ' + n, why: 'A one-sample t-test has df = n − 1 = ' + df + '.' }, { slot: 'pval', text: P.wrong, why: P.wrongWhy }, decoyDec(D)],
+    meta: { kind: 'tmean', mu0, s, n, xb, sign, t, p } };
+};
+/* ---- one proportion ---- */
+AG.prop1 = function () {
+  const want = Math.random() < 0.5;
+  const c = PICK([['A news site says', 'of its readers are under 30', 'readers'], ['A college reports that', 'of its students work part-time', 'students'],
+    ['A phone maker claims', 'of buyers choose the larger model', 'buyers'], ['A survey firm says', 'of adults recycle every week', 'adults']]);
+  const p0 = PICK([0.25, 0.3, 0.4, 0.5, 0.6, 0.7]), sign = PICK(['<', '>', '≠']), alpha = PICK(ALPHAS);
+  let n, x, ph, z, p, zw;
+  do { n = PICK([100, 120, 150, 200, 250, 300, 400]); x = Math.round(n * (p0 + (sign === '<' ? -1 : sign === '>' ? 1 : PICK([-1, 1])) * RF(0.01, 0.2, 3))); ph = x / n;
+    z = z2r((ph - p0) / Math.sqrt(p0 * (1 - p0) / n)); p = pOf(z, sign); zw = z2r((ph - p0) / Math.sqrt(ph * (1 - ph) / n)); } while (!fits(p, alpha, want) || x <= 0 || x >= n);
+  const P = pCards(z, sign), D = decCards(p, alpha), what = 'the percent ' + c[1].replace(/^of /, 'of ') + ' is ' + DIRW[sign] + ' ' + pctTxt(p0);
+  const conclWhat = 'the true percent is ' + DIRW[sign] + ' ' + pctTxt(p0);
+  return { kind: 'prop1', alpha,
+    scenario: c[0] + ' ' + pctTxt(p0) + ' ' + c[1] + '. In a random sample of ' + n + ' ' + c[2] + ', ' + x + ' fit that description. Test whether ' + conclWhat + '. Use α = ' + aTxt(alpha) + '.',
+    cards: { test: kindName('prop1'), hyp: 'H₀: p = ' + trim0(p0) + '\nHₐ: p ' + sign + ' ' + trim0(p0),
+      cond: 'np₀ = ' + n + '(' + trim0(p0) + ') = ' + trim0(n * p0) + ' ≥ 10 and n(1 − p₀) = ' + trim0(n * (1 - p0)) + ' ≥ 10.',
+      stat: 'z = (p̂ − p₀) / √(p₀(1 − p₀)/n) = (' + f4(ph) + ' − ' + trim0(p0) + ') / ' + f4(Math.sqrt(p0 * (1 - p0) / n)) + ' = ' + f2(z), pval: P.right, dec: D.right,
+      concl: 'There is ' + (D.rej ? '' : 'not ') + 'enough evidence that ' + conclWhat + '.' },
+    decoys: [{ slot: 'stat', text: 'z = (p̂ − p₀) / √(p̂(1 − p̂)/n) = (' + f4(ph) + ' − ' + trim0(p0) + ') / ' + f4(Math.sqrt(ph * (1 - ph) / n)) + ' = ' + f2(zw), why: 'A test assumes H₀ is true, so its standard error uses p₀ = ' + trim0(p0) + ', not p̂.' }, { slot: 'pval', text: P.wrong, why: P.wrongWhy }, decoyConcl(D, conclWhat, 'the true percent is exactly ' + pctTxt(p0))],
+    meta: { kind: 'prop1', p0, n, x, sign, z, p } };
+};
+/* ---- two proportions (pooled) ---- */
+AG.prop2 = function () {
+  const want = Math.random() < 0.5;
+  const c = PICK([['students who got text reminders', 'students who did not', 'turned in the assignment on time'], ['patients given the new treatment', 'patients given the standard one', 'recovered within a week'],
+    ['customers shown ad A', 'customers shown ad B', 'clicked the link'], ['drivers in City 1', 'drivers in City 2', 'wear a seat belt every trip']]);
+  const sign = PICK(['<', '>', '≠']), alpha = PICK(ALPHAS);
+  let n1, n2, x1, x2, ph, z, p, ok;
+  do { n1 = PICK([80, 100, 120, 150, 200]); n2 = PICK([90, 100, 140, 160, 200]); const base = RF(0.25, 0.6, 2), gap = (sign === '<' ? -1 : sign === '>' ? 1 : PICK([-1, 1])) * RF(0.01, 0.25, 2);
+    x1 = Math.round(n1 * (base + gap)); x2 = Math.round(n2 * base); ph = (x1 + x2) / (n1 + n2);
+    z = z2r((x1 / n1 - x2 / n2) / Math.sqrt(ph * (1 - ph) * (1 / n1 + 1 / n2))); p = pOf(z, sign);
+    ok = Math.min(n1 * ph, n1 * (1 - ph), n2 * ph, n2 * (1 - ph)) >= 10 && x1 > 0 && x2 > 0 && x1 < n1 && x2 < n2; } while (!ok || !fits(p, alpha, want));
+  const P = pCards(z, sign), D = decCards(p, alpha), small = Math.min(n1 * ph, n1 * (1 - ph), n2 * ph, n2 * (1 - ph));
+  const conclWhat = 'the proportion who ' + c[2] + ' is ' + DIRW[sign].replace('greater than', 'higher').replace('less than', 'lower').replace('different from', 'different') + (sign === '≠' ? ' for the two groups' : ' for ' + c[0] + ' than for ' + c[1]);
+  return { kind: 'prop2', alpha,
+    scenario: 'Group 1: ' + x1 + ' of ' + n1 + ' ' + c[0] + ' ' + c[2] + '. Group 2: ' + x2 + ' of ' + n2 + ' ' + c[1] + ' did. Test whether ' + conclWhat + '. Use α = ' + aTxt(alpha) + '.',
+    cards: { test: kindName('prop2'), hyp: 'H₀: p₁ = p₂\nHₐ: p₁ ' + sign + ' p₂',
+      cond: 'Pooled p̂ = ' + f4(ph) + '; n₁p̂, n₁(1 − p̂), n₂p̂, n₂(1 − p̂) are all ≥ 10 (smallest ' + trim0(+small.toFixed(1)) + ').',
+      stat: 'z = (' + f4(x1 / n1) + ' − ' + f4(x2 / n2) + ') / √(p̂(1 − p̂)(1/' + n1 + ' + 1/' + n2 + ')) = ' + f2(z), pval: P.right, dec: D.right,
+      concl: 'There is ' + (D.rej ? '' : 'not ') + 'enough evidence that ' + conclWhat + '.' },
+    decoys: [{ slot: 'test', text: kindName('twot'), why: 'The data are counts of yes/no in two groups, so compare two proportions with a z-test, not means.' }, { slot: 'pval', text: P.wrong, why: P.wrongWhy }, decoyConcl(D, conclWhat, 'the two groups have exactly the same proportion')],
+    meta: { kind: 'prop2', x1, n1, x2, n2, sign, z, p } };
+};
+/* ---- two independent means (Welch) ---- */
+AG.twot = function () {
+  const want = Math.random() < 0.5;
+  const c = PICK([['night students', 'day students', 'weekly study hours', 'hours'], ['brand A tires', 'brand B tires', 'tread life', 'thousand miles'],
+    ['online shoppers', 'in-store shoppers', 'amount spent', 'dollars'], ['students who sleep 8+ hours', 'students who sleep less', 'exam scores', 'points']]);
+  const sign = PICK(['<', '>', '≠']), alpha = PICK(ALPHAS);
+  let n1, n2, m1, m2, s1, s2, t, df, p;
+  do { n1 = RJ(12, 40); n2 = RJ(12, 40); m2 = RF(20, 80, 1); s1 = +(m2 * RF(0.12, 0.3, 2)).toFixed(1); s2 = +(m2 * RF(0.12, 0.3, 2)).toFixed(1);
+    const a = s1 * s1 / n1, b = s2 * s2 / n2, se = Math.sqrt(a + b);
+    m1 = +(m2 + (sign === '<' ? -1 : sign === '>' ? 1 : PICK([-1, 1])) * RF(0.3, 4.6, 2) * se).toFixed(1);
+    df = Math.floor((a + b) * (a + b) / (a * a / (n1 - 1) + b * b / (n2 - 1))); t = z2r((m1 - m2) / se); p = pOf(t, sign, df); } while (!fits(p, alpha, want));
+  const P = pCards(t, sign, df), D = decCards(p, alpha);
+  const conclWhat = 'the mean ' + c[2] + ' for ' + c[0] + ' is ' + DIRW[sign] + ' that for ' + c[1];
+  return { kind: 'twot', alpha,
+    scenario: 'Independent random samples. ' + cap(c[0]) + ': n = ' + n1 + ', x̄ = ' + m1 + ', s = ' + s1 + '. ' + cap(c[1]) + ': n = ' + n2 + ', x̄ = ' + m2 + ', s = ' + s2 + ' (' + c[2] + ', in ' + c[3] + '). Test whether ' + conclWhat + '. Use α = ' + aTxt(alpha) + '.',
+    cards: { test: kindName('twot'), hyp: 'H₀: μ₁ = μ₂\nHₐ: μ₁ ' + sign + ' μ₂',
+      cond: n1 >= 30 && n2 >= 30 ? 'Two independent random samples; both n ≥ 30 (' + n1 + ' and ' + n2 + ').' : 'Two independent random samples (n = ' + n1 + ' and ' + n2 + '); assume both populations are roughly normal.',
+      stat: 't = (' + m1 + ' − ' + m2 + ') / √(' + s1 + '²/' + n1 + ' + ' + s2 + '²/' + n2 + ') = ' + f2(t) + ', df = ' + df, pval: P.right, dec: D.right,
+      concl: 'There is ' + (D.rej ? '' : 'not ') + 'enough evidence that ' + conclWhat + '.' },
+    decoys: [{ slot: 'test', text: kindName('paired'), why: 'The two samples are separate groups of people, not the same subjects twice, so they are independent.' }, { slot: 'pval', text: P.wrong, why: P.wrongWhy }, decoyDec(D)],
+    meta: { kind: 'twot', n1, n2, m1, m2, s1, s2, sign, t, df, p } };
+};
+/* ---- matched pairs ---- */
+AG.paired = function () {
+  const want = Math.random() < 0.5;
+  const c = PICK([['patients', 'blood pressure', 'before − after a new medication', 'mmHg'], ['students', 'quiz scores', 'after − before a review session', 'points'],
+    ['runners', 'mile times', 'old shoes − new shoes', 'seconds'], ['textbooks', 'prices', 'campus store − online', 'dollars']]);
+  const sign = PICK(['<', '>', '≠']), alpha = PICK(ALPHAS), n = RJ(8, 20), df = n - 1, sd = RF(2, 12, 1), se = sd / Math.sqrt(n);
+  let db, t, p; do { db = +((sign === '<' ? -1 : sign === '>' ? 1 : PICK([-1, 1])) * RF(0.3, 4.8, 2) * se).toFixed(2); t = z2r(db / se); p = pOf(t, sign, df); } while (!fits(p, alpha, want) || db === 0);
+  const P = pCards(t, sign, df), D = decCards(p, alpha);
+  const conclWhat = 'the mean difference (' + c[2] + ') is ' + DIRW[sign] + ' 0';
+  return { kind: 'paired', alpha,
+    scenario: 'The ' + c[1] + ' of the same ' + n + ' ' + c[0] + ' are measured twice. For d = ' + c[2] + ' (in ' + c[3] + '), d̄ = ' + db + ' and s_d = ' + sd + '. Test whether ' + conclWhat + '. Use α = ' + aTxt(alpha) + '.',
+    cards: { test: kindName('paired'), hyp: 'H₀: μ_d = 0\nHₐ: μ_d ' + sign + ' 0',
+      cond: 'Paired data: ' + n + ' differences from the same ' + c[0] + '; assume the differences are roughly normal.',
+      stat: 't = ' + db + ' / (' + sd + '/√' + n + ') = ' + f2(t) + ', df = ' + df, pval: P.right, dec: D.right,
+      concl: 'There is ' + (D.rej ? '' : 'not ') + 'enough evidence that ' + conclWhat + '.' },
+    decoys: [{ slot: 'test', text: kindName('twot'), why: 'The same ' + c[0] + ' are measured twice, so the data are paired: analyze the differences.' }, { slot: 'pval', text: P.wrong, why: P.wrongWhy }, decoyConcl(D, conclWhat, 'the mean difference is exactly 0')],
+    meta: { kind: 'paired', n, db, sd, sign, t, df, p } };
+};
+/* ---- chi-square goodness of fit ---- */
+AG.gof = function () {
+  const c = PICK([[['O', 'A', 'B', 'AB'], [0.44, 0.42, 0.10, 0.04], 'blood types of donors at a clinic', 'national blood-type percents'], [['Red', 'Blue', 'Green', 'Yellow', 'Orange'], [0.3, 0.25, 0.2, 0.15, 0.1], 'candy colors in a large bag', 'the company’s stated mix'],
+    [['Morning', 'Afternoon', 'Evening'], [0.5, 0.3, 0.2], 'class times chosen by students', 'the registrar’s percents'], [['Walk', 'Bus', 'Car', 'Bike'], [0.2, 0.35, 0.35, 0.1], 'ways students get to campus', 'last year’s percents']]);
+  const k = c[0].length, df = k - 1, alpha = PICK(ALPHAS), wantRej = Math.random() < 0.5;
+  let n, obs, E, chi, p;
+  do { n = PICK([150, 200, 250, 300, 400]); E = c[1].map(q => n * q);
+    obs = E.map(e => Math.max(1, Math.round(e + (Math.random() * 2 - 1) * Math.sqrt(e) * (wantRej ? 2.6 : 1.0)))); obs[k - 1] += n - sum(obs);
+    chi = z2r(sum(obs.map((o, i) => (o - E[i]) * (o - E[i]) / E[i]))); p = pOf(chi, '>', df, true); } while (obs.some(o => o < 1) || !fits(p, alpha, wantRej) || Math.min(...E) < 5 || chi <= 0);
+  const P = pCards(chi, '>', df, true), D = decCards(p, alpha), conclWhat = 'the ' + c[2] + ' differ from ' + c[3];
+  return { kind: 'gof', alpha,
+    scenario: 'Do the ' + c[2] + ' match ' + c[3] + ' (' + c[0].map((x, i) => x + ' ' + pctTxt(c[1][i])).join(', ') + ')? Observed counts out of ' + n + ': ' + c[0].map((x, i) => x + ' ' + obs[i]).join(', ') + '. Use α = ' + aTxt(alpha) + '.',
+    cards: { test: kindName('gof'), hyp: 'H₀: the shares are ' + c[1].map(pctTxt).join(', ') + '.\nHₐ: at least one share differs.',
+      cond: 'Every expected count n × (claimed share) is at least 5 (smallest ' + trim0(Math.min(...E)) + ').',
+      stat: 'χ² = Σ(O − E)²/E = ' + f2(chi) + ', df = ' + df, pval: P.right, dec: D.right,
+      concl: 'There is ' + (D.rej ? '' : 'not ') + 'enough evidence that ' + conclWhat + '.' },
+    decoys: [{ slot: 'stat', text: 'χ² = Σ(O − E)²/E = ' + f2(chi) + ', df = ' + k, why: 'Goodness of fit has df = (number of categories) − 1 = ' + df + '.' }, { slot: 'cond', text: 'Every expected count is n ÷ k = ' + n + '/' + k + ' = ' + trim0(+(n / k).toFixed(2)) + ', so all are at least 5.', why: 'Expected counts come from the claimed percents, not equal shares.' }, { slot: 'pval', text: P.wrong, why: P.wrongWhy }],
+    meta: { kind: 'gof', obs, shares: c[1], chi, df, p } };
+};
+/* ---- chi-square independence ---- */
+AG.indep = function () {
+  const c = PICK([['class year', ['Freshman', 'Sophomore', 'Junior'], 'preferred study spot', ['Library', 'Home', 'Café']], ['age group', ['18–29', '30–49', '50+'], 'main news source', ['Social media', 'TV', 'Websites']],
+    ['major', ['STEM', 'Business', 'Arts'], 'preferred class time', ['Morning', 'Evening']], ['region', ['North', 'South'], 'favorite sport', ['Football', 'Basketball', 'Soccer']]]);
+  const R = c[1].length, C = c[3].length, df = (R - 1) * (C - 1), alpha = PICK(ALPHAS), wantRej = Math.random() < 0.5;
+  let T, chi, p, minE;
+  do { const rowW = c[1].map(() => RF(0.7, 1.3, 2)), colW = c[3].map(() => RF(0.7, 1.3, 2)), N = PICK([180, 200, 240, 300]);
+    T = rowW.map(r => colW.map(cc => Math.max(2, Math.round(N * r * cc / (sum(rowW) * sum(colW)) * (1 + (Math.random() * 2 - 1) * (wantRej ? 0.7 : 0.12))))));
+    const rs = T.map(sum), cs = T[0].map((_, j) => sum(T.map(r => r[j]))), tot = sum(rs), E = T.map((r, i) => r.map((_, j) => rs[i] * cs[j] / tot));
+    minE = Math.min(...E.map(r => Math.min(...r))); chi = z2r(sum(T.map((r, i) => sum(r.map((o, j) => (o - E[i][j]) * (o - E[i][j]) / E[i][j])))));
+    p = pOf(chi, '>', df, true); } while (minE < 5 || !fits(p, alpha, wantRej) || chi <= 0);
+  const P = pCards(chi, '>', df, true), D = decCards(p, alpha), conclWhat = c[0] + ' and ' + c[2] + ' are related';
+  return { kind: 'indep', alpha,
+    scenario: 'A random sample of students is classified by ' + c[0] + ' and ' + c[2] + '. ' + c[1].map((r, i) => r + ': ' + c[3].map((cc, j) => cc + ' ' + T[i][j]).join(', ')).join('. ') + '. Use α = ' + aTxt(alpha) + '.',
+    cards: { test: kindName('indep'), hyp: 'H₀: ' + c[0] + ' and ' + c[2] + ' are independent.\nHₐ: they are related.',
+      cond: 'Every expected count (row total × column total ÷ grand total) is at least 5 (smallest ' + trim0(+minE.toFixed(1)) + ').',
+      stat: 'χ² = Σ(O − E)²/E = ' + f2(chi) + ', df = ' + df, pval: P.right, dec: D.right,
+      concl: 'There is ' + (D.rej ? '' : 'not ') + 'enough evidence that ' + conclWhat + '.' },
+    decoys: [{ slot: 'stat', text: 'χ² = Σ(O − E)²/E = ' + f2(chi) + ', df = ' + (R * C - 1), why: 'For a two-way table, df = (rows − 1)(columns − 1) = ' + df + '.' }, { slot: 'hyp', text: 'H₀: ' + c[0] + ' and ' + c[2] + ' are related.\nHₐ: they are independent.', why: 'H₀ is always “no relationship”: the variables are independent.' }, { slot: 'pval', text: P.wrong, why: P.wrongWhy }],
+    meta: { kind: 'indep', T, chi, df, p } };
+};
+const z2r = z => Math.round(z * 100) / 100;
+function decoyDec(D) { return { slot: 'dec', text: D.wrong, why: D.wrongWhy }; }
+function decoyConcl(D, what, nullWhat) {
+  return D.rej ? { slot: 'concl', text: 'The data prove beyond any doubt that ' + what + '.', why: 'A test gives evidence, not proof.' }
+    : { slot: 'concl', text: 'The data prove that ' + nullWhat + ', so H₀ is true.', why: 'Failing to reject H₀ does not prove it; the data just are not strong enough evidence against it.' };
+}
+
+/* ---------------- a round ---------------- */
+/* nTests different kinds; each test's cards get ids; one decoy per test. Card texts are all different. */
+function buildRound(kinds, nTests, rng) {
+  const orig = Math.random; if (rng) Math.random = rng;
+  try {
+    for (let tries = 0; tries < 50; tries++) {
+      const pick = SHUF(kinds.slice()).slice(0, Math.min(nTests, kinds.length));
+      const tests = pick.map(k => AG[k]());
+      const cards = [];
+      tests.forEach((t, r) => {
+        SLOTS.forEach(s => cards.push({ id: 'c' + r + s.id, row: r, slot: s.id, text: t.cards[s.id] }));
+        const d = PICK(t.decoys);
+        cards.push({ id: 'd' + r, row: -1, slot: d.slot, text: d.text, why: d.why, forRow: r });
+      });
+      const texts = cards.map(c => c.text), pvals = tests.map(t => pShow(t.meta.p));
+      if (new Set(texts).size !== texts.length || new Set(pvals).size !== pvals.length) continue;
+      return { tests, cards: SHUF(cards) };
+    }
+    throw new Error('could not build a round');
+  } finally { Math.random = orig; }
+}
+/* Grade a board: place[r][slot] = card id or null. Returns per-card status and totals. */
+function grade(round, place) {
+  const byId = {}; round.cards.forEach(c => byId[c.id] = c);
+  const status = {}; let right = 0, wrong = 0, empty = 0, decoysPlaced = 0;
+  round.tests.forEach((_, r) => SLOTS.forEach(s => {
+    const id = place[r] && place[r][s.id];
+    if (!id) { empty++; return; }
+    const c = byId[id], ok = c.row === r && c.slot === s.id;
+    status[id] = ok ? 'right' : 'wrong'; ok ? right++ : wrong++; if (c.row === -1) decoysPlaced++;
+  }));
+  return { status, right, wrong, empty, decoysPlaced, done: right === round.tests.length * SLOTS.length };
+}
+</script>
+<script>
+/* ==================================================================
+   Page logic. Students rebuild each test from a shuffled pile:
+   tap a card, then tap a slot (or drag on a laptop). Decoys belong
+   nowhere and stay in the pile. Check marks misplaced cards; after
+   three checks the fix can be shown. Progress is saved on this device.
+   ================================================================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SAVE = 'htAssemblyV1', TL = ['A', 'B', 'C', 'D'], app = $('app');
+let S = { kinds: KINDS.map(k => k.id), n: 3, names: true, rounds: 0, stars: 0, game: null };
+try { Object.assign(S, JSON.parse(localStorage.getItem(SAVE) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} };
+let sel = null, msg = null;   // selected card id; message {text, cls}
+
+/* S.game = { round, place: [{slot: id}], checks, status: {id: 'right'|'wrong'|'fixed'}, done, revealed } */
+function newRound() {
+  const round = buildRound(S.kinds, S.n);
+  S.game = { round, place: round.tests.map(() => ({})), checks: 3, status: {}, done: false, revealed: false };
+  sel = null; msg = { text: 'Tap a card, then tap the slot it belongs in. Leave the cards that belong nowhere in the pile.', cls: '' };
+  save(); render();
+}
+const G = () => S.game;
+const byId = id => G().round.cards.find(c => c.id === id);
+const placedIds = () => { const s = new Set(); G().place.forEach(p => Object.values(p).forEach(id => id && s.add(id))); return s; };
+const pileIds = () => { const used = placedIds(); return G().round.cards.filter(c => !used.has(c.id)).map(c => c.id); };
+const locked = id => G().status[id] === 'right' || G().status[id] === 'fixed' || G().done || G().revealed;
+function whereIs(id) { for (let r = 0; r < G().place.length; r++) for (const s in G().place[r]) if (G().place[r][s] === id) return { r, s }; return null; }
+
+/* ---------- moves ---------- */
+function putInSlot(id, r, s) {
+  if (locked(id)) return;
+  const cur = G().place[r][s];
+  if (cur && locked(cur)) return;
+  const from = whereIs(id);
+  if (from) delete G().place[from.r][from.s];
+  if (cur && cur !== id) { if (from) G().place[from.r][from.s] = cur; }   // swap with the card that was there
+  G().place[r][s] = id;
+  delete G().status[id]; if (cur) delete G().status[cur];
+  sel = null; msg = null; save(); render();
+}
+function backToPile(id) {
+  if (locked(id)) return;
+  const from = whereIs(id); if (from) delete G().place[from.r][from.s];
+  delete G().status[id]; sel = null; msg = null; save(); render();
+}
+function clickCard(id, ev) {
+  if (ev) ev.stopPropagation();
+  const w = whereIs(id);
+  if (sel && sel !== id && w) { putInSlot(sel, w.r, w.s); return; }   // a card is selected and this one sits in a slot: swap them
+  if (locked(id)) return;
+  sel = sel === id ? null : id; render();
+}
+function clickSlot(r, s) {
+  const cur = G().place[r][s];
+  if (sel && sel !== cur) putInSlot(sel, r, s);
+  else if (cur && !locked(cur)) { sel = sel === cur ? null : cur; render(); }
+}
+function clickPile() { if (sel && whereIs(sel)) backToPile(sel); }
+
+/* ---------- check ---------- */
+function check() {
+  const g = G(), total = g.round.tests.length * SLOTS.length, filled = placedIds().size;
+  if (filled < total) { msg = { text: 'Fill all ' + total + ' slots first (' + (total - filled) + ' still empty). Decoys stay in the pile.', cls: 'no' }; render(); return; }
+  const res = grade(g.round, g.place);
+  g.checks--; g.status = res.status;
+  if (res.done) {
+    g.done = true; const stars = g.checks + 1;
+    S.rounds++; S.stars += stars;
+    msg = { text: 'All ' + total + ' cards in place' + (g.checks === 2 ? ' on the first check!' : '.') + ' ' + '★'.repeat(stars) + '☆'.repeat(3 - stars), cls: 'ok' };
+  } else {
+    msg = { text: res.wrong + ' card' + (res.wrong === 1 ? ' is' : 's are') + ' in the wrong place' + (res.decoysPlaced ? ', including ' + res.decoysPlaced + ' decoy' + (res.decoysPlaced === 1 ? '' : 's') : '') + '. ' +
+      (g.checks ? g.checks + ' check' + (g.checks === 1 ? '' : 's') + ' left. Green cards are locked in.' : 'No checks left. Show the fix to see where everything goes.'), cls: 'no' };
+    if (!g.checks) S.rounds++;
+  }
+  sel = null; save(); render();
+}
+function showFix() {
+  const g = G(), wasRight = new Set(Object.keys(g.status).filter(k => g.status[k] === 'right'));
+  g.place = g.round.tests.map(() => ({}));
+  g.round.cards.filter(c => c.row >= 0).forEach(c => { g.place[c.row][c.slot] = c.id; g.status[c.id] = wasRight.has(c.id) ? 'right' : 'fixed'; });
+  g.revealed = true; msg = { text: 'Here is the finished line. Gold cards are the ones that moved.', cls: '' };
+  save(); render();
+}
+
+/* ---------- render ---------- */
+function render() {
+  document.body.classList.toggle('playing', !!S.game);
+  $('meta').innerHTML = S.rounds ? 'Rounds <b>' + S.rounds + '</b> · stars <b>' + S.stars + '</b>' : '';
+  if (!S.game) return renderSetup();
+  renderGame();
+}
+function cardHtml(c) {
+  const st = G().status[c.id], mark = st === 'right' ? '✓' : st === 'wrong' ? '✗' : '';
+  return '<button type="button" class="card' + (sel === c.id ? ' sel' : '') + (st ? ' ' + st : '') + '" data-c="' + c.id + '"' + (locked(c.id) ? '' : ' draggable="true"') +
+    ' aria-pressed="' + (sel === c.id) + '" aria-label="' + esc(c.text) + (st ? ', ' + (st === 'right' ? 'correct' : st === 'wrong' ? 'wrong place' : 'moved by the fix') : '') + '">' + (mark ? '<span class="mark">' + mark + '</span>' : '') + esc(c.text) + '</button>';
+}
+function renderGame() {
+  const g = G(), n = g.round.tests.length, pile = pileIds();
+  let h = '<div class="bar"><span class="info">Round <b>' + (S.rounds + (g.done || (g.revealed || !g.checks) ? 0 : 1)) + '</b> · ' + n + ' tests · checks left <b>' + g.checks + '</b></span><div class="btnrow">' +
+    (g.done || g.revealed ? '<button class="btn" id="next">New round</button>' : g.checks ? '<button class="btn" id="check">Check</button>' : '<button class="btn" id="fix">Show the fix</button>') +
+    (!g.done && !g.revealed ? '<button class="btn quiet" id="clear">Clear unlocked cards</button>' : '') + '<button class="btn quiet" id="setup">Settings</button></div></div>' +
+    '<p class="msg ' + (msg ? msg.cls : '') + '" role="status">' + (msg ? esc(msg.text) : '') + '</p>';
+  h += '<div class="game"><div><div class="board n' + n + '">';
+  g.round.tests.forEach((t, r) => {
+    h += '<div class="col"><div class="scen"><span class="tl">Test ' + TL[r] + '</span>' + esc(t.scenario) + '</div>';
+    SLOTS.forEach((s, k) => {
+      const id = g.place[r][s.id], c = id ? byId(id) : null;
+      h += '<div class="slot' + (c ? ' filled' : '') + (sel && !c ? ' target' : '') + '" role="button" tabindex="0" data-r="' + r + '" data-s="' + s.id + '" aria-label="Test ' + TL[r] + ', step ' + (k + 1) + (S.names ? ', ' + s.name : '') + (c ? ', holds: ' + esc(c.text) : ', empty') + '">' +
+        '<span class="lab">' + (k + 1) + (S.names ? ' · ' + s.name : '') + '</span>' + (c ? cardHtml(c) : '') + '</div>';
+    });
+    h += '</div>';
+  });
+  h += '</div>';
+  if (g.done || g.revealed) h += decoyHtml();
+  h += '</div><aside class="pile' + (sel && whereIs(sel) ? ' target' : '') + '" id="pile" aria-label="Card pile"><h3>Pile <span>' + pile.length + ' card' + (pile.length === 1 ? '' : 's') + '</span></h3>' +
+    '<p class="note">' + n + ' cards here are decoys: each has a common mistake and belongs nowhere.' + (sel && whereIs(sel) ? ' Tap this panel’s heading to send the selected card back.' : '') + '</p><div class="pilecards" id="pilecards">' +
+    pile.map(id => cardHtml(byId(id))).join('') + '</div></aside></div>';
+  app.innerHTML = h;
+  wire();
+}
+function decoyHtml() {
+  const g = G(), ds = g.round.cards.filter(c => c.row === -1);
+  return '<div class="panel decoys"><h3 style="margin-top:0">The decoys, and what was wrong with them</h3>' + ds.map(d =>
+    '<div class="dc"><span class="t">' + esc(d.text) + '</span><p class="w">' + esc(d.why) + ' <span class="lede">(It imitates step ' + (SLOTS.findIndex(s => s.id === d.slot) + 1) + ', ' + SLOTS.find(s => s.id === d.slot).name.toLowerCase() + ', of Test ' + TL[d.forRow] + '.)</span></p></div>').join('') + '</div>';
+}
+function wire() {
+  const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
+  on('check', check); on('fix', showFix); on('next', newRound);
+  on('setup', () => { S.game = null; save(); render(); });
+  on('clear', () => { const g = G(); g.place.forEach(p => Object.keys(p).forEach(s => { if (!locked(p[s])) { delete g.status[p[s]]; delete p[s]; } })); sel = null; msg = null; save(); render(); });
+  app.querySelectorAll('.card').forEach(b => {
+    b.onclick = ev => clickCard(b.dataset.c, ev);
+    b.ondragstart = ev => { ev.dataTransfer.setData('text/plain', b.dataset.c); ev.dataTransfer.effectAllowed = 'move'; sel = b.dataset.c; };
+  });
+  app.querySelectorAll('.slot').forEach(sl => {
+    sl.onclick = () => clickSlot(+sl.dataset.r, sl.dataset.s);
+    sl.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); clickSlot(+sl.dataset.r, sl.dataset.s); } };
+    sl.ondragover = ev => { ev.preventDefault(); sl.classList.add('drop'); };
+    sl.ondragleave = () => sl.classList.remove('drop');
+    sl.ondrop = ev => { ev.preventDefault(); const id = ev.dataTransfer.getData('text/plain'); if (id) putInSlot(id, +sl.dataset.r, sl.dataset.s); };
+  });
+  const pile = $('pile'), pc = $('pilecards');
+  if (pile) {
+    pile.onclick = clickPile;
+    pc.ondragover = ev => { ev.preventDefault(); pc.classList.add('drop'); };
+    pc.ondragleave = () => pc.classList.remove('drop');
+    pc.ondrop = ev => { ev.preventDefault(); const id = ev.dataTransfer.getData('text/plain'); if (id) backToPile(id); };
+  }
+}
+function renderSetup() {
+  let h = '<div class="setup"><div class="panel"><h2>Set up a round</h2><fieldset><legend>Tests to include</legend><div class="kgrid">' +
+    KINDS.map(k => '<label class="chk"><input type="checkbox" data-k="' + k.id + '"' + (S.kinds.includes(k.id) ? ' checked' : '') + '><span>' + esc(k.name) + '</span></label>').join('') + '</div></fieldset>' +
+    '<fieldset><legend>Round</legend><label class="chk"><input type="radio" name="n" value="2"' + (S.n === 2 ? ' checked' : '') + '><span>2 tests <small>16 cards, a warm-up</small></span></label>' +
+    '<label class="chk"><input type="radio" name="n" value="3"' + (S.n === 3 ? ' checked' : '') + '><span>3 tests <small>24 cards, about 10 minutes</small></span></label>' +
+    '<label class="chk"><input type="radio" name="n" value="4"' + (S.n === 4 ? ' checked' : '') + '><span>4 tests <small>32 cards, best on a laptop</small></span></label>' +
+    '<label class="chk" style="margin-top:10px"><input type="checkbox" id="names"' + (S.names ? ' checked' : '') + '><span>Show step names on the slots <small>Turn off for a challenge: students must know the order of the steps.</small></span></label></fieldset>' +
+    '<div class="btnrow"><button class="btn" id="go">Start</button></div><p class="lede" id="err" style="color:var(--no);margin-top:8px"></p></div>' +
+    '<div class="panel how"><h2>How it works</h2><p class="lede">Each round mixes the cards from several complete hypothesis tests into one pile, plus one decoy per test.</p><ol>' +
+    '<li>Read the scenario at the top of each column.</li><li>Tap a card, then tap its slot: test, hypotheses, conditions, test statistic, p-value, decision, conclusion. (On a laptop you can drag.)</li>' +
+    '<li>Leave the decoys in the pile. Each one has a common mistake.</li><li>Press <b>Check</b>. Right cards turn green and lock; wrong ones turn red. You get 3 checks.</li></ol>' +
+    '<p class="lede" style="margin-top:10px">Tip: the cards link up. The decision quotes the p-value, and the p-value quotes the test statistic and its tail.</p></div></div>';
+  app.innerHTML = h;
+  $('go').onclick = () => {
+    const kinds = [...app.querySelectorAll('[data-k]')].filter(x => x.checked).map(x => x.dataset.k), nn = +app.querySelector('[name=n]:checked').value;
+    if (kinds.length < nn) { $('err').textContent = 'Pick at least ' + nn + ' kinds of tests for a ' + nn + '-test round.'; return; }
+    S.kinds = kinds; S.n = nn; S.names = $('names').checked; newRound();
+  };
+}
+window.HTA = { get S() { return S; } };   /* read-only hook for testing */
+render();
+</script>
+</body>
+</html>
