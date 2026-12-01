@@ -26,7 +26,7 @@ h1{font-size:clamp(30px,4.4vw,46px)}h2{font-size:24px;margin-bottom:10px}h3{font
 .top{background:var(--sky);color:var(--skyink)}
 .wrap{max-width:1240px;margin:0 auto}
 .lede{max-width:66ch;margin:10px 0 20px}
-.drop{border:2px dashed currentColor;border-radius:14px;padding:clamp(22px,4vw,44px);text-align:center;cursor:pointer;background:light-dark(#ffffff55,#0b172655)}
+.drop{display:block;width:100%;border:2px dashed currentColor;border-radius:14px;padding:clamp(22px,4vw,44px);text-align:center;cursor:pointer;background:light-dark(#ffffff55,#0b172655)}
 .drop.over{background:light-dark(#ffffffaa,#0b1726aa)}
 .drop strong{font:600 22px Outfit,sans-serif;display:block;margin-bottom:4px}
 .drop.small{padding:12px 16px;text-align:left;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -47,6 +47,13 @@ input[type=file]{position:absolute;left:-9999px}
 .opts{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:14px;font-size:14px;align-items:center}
 .opts label{display:flex;gap:6px;align-items:center;min-height:32px}
 #ftTypes{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.drop .pick{display:inline-block;margin-top:12px;background:var(--ink);color:var(--bg);border-radius:8px;padding:10px 18px;font-weight:600}
+.drop.small .pick{margin:0 0 0 auto;padding:6px 14px}
+.tod{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;margin-top:12px;background:light-dark(#ffffff,#10223a);color:var(--ink);border-radius:10px;padding:10px 12px}
+.tod b{font:600 15px Outfit,sans-serif;align-self:center}
+.tod label{display:flex;flex-direction:column;font-size:13px;color:var(--mute)}
+.tod input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:44px}
+.tod input[type=text]{width:9em}
 input[type=checkbox]{width:18px;height:18px;accent-color:var(--make)}
 .tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;padding:0 max(5vw,16px)}
 .tabs button{flex:none;font:600 16px Outfit,sans-serif;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);padding:12px 14px;min-height:48px;cursor:pointer}
@@ -94,7 +101,8 @@ details summary{cursor:pointer;font-weight:600}
   <p class="lede">Upload the department's load report (Excel or CSV). Everything is worked out in this browser window; the file is not sent anywhere.</p>
   <label class="drop" id="drop" for="file">
    <strong id="dropT">Drop the load spreadsheet here</strong>
-   <span id="dropS">or click to choose a .xlsx, .xls or .csv file</span>
+   <span id="dropS">Excel (.xlsx, .xls) or .csv</span><br>
+   <span class="pick" id="pick">Choose file</span>
   </label>
   <input type="file" id="file" accept=".xlsx,.xls,.csv">
   <div id="err" class="err" hidden></div>
@@ -106,6 +114,14 @@ details summary{cursor:pointer;font-weight:600}
    <div class="rule"><label for="tLoad"><span class="sw" style="background:var(--ink)"></span>Full-time load: at least</label><input id="tLoad" type="number" min="0" value="15"> credit hrs</div>
   </div>
   <p class="note" style="color:inherit;opacity:.85;margin-top:8px">Between “in danger” and “makes” is <b>might make</b>. With the defaults: 16+ makes, 10–15 might make, 5–9 in danger, 0–4 cancel list.</p>
+
+  <!-- time-of-day bands: a section belongs to the last band whose start it has passed -->
+  <div class="tod" id="todBox">
+   <b>Time of day</b>
+   <label>Band 1 name<input type="text" id="tn0"></label><label>starts at<input type="time" id="ts0"></label>
+   <label>Band 2 name<input type="text" id="tn1"></label><label>starts at<input type="time" id="ts1"></label>
+   <label>Band 3 name<input type="text" id="tn2"></label><label>starts at<input type="time" id="ts2"></label>
+  </div>
 
   <div id="summary" hidden>
    <div class="figs" id="figs"></div>
@@ -136,6 +152,7 @@ details summary{cursor:pointer;font-weight:600}
    <div class="bar">
     <input class="tsearch" id="fSearch" placeholder="Search faculty" aria-label="Search faculty">
     <select id="fWho" aria-label="Which faculty"><option value="ft">Full-time contracts only</option><option value="all">Everyone with sections</option></select>
+    <select id="fCamp" aria-label="Teaches at campus"></select>
     <select id="fState" aria-label="Load status"><option value="">Any load status</option><option value="short">Short</option><option value="depends">Needs might-make</option><option value="full">Full load made</option></select>
     <button class="btn" data-copy="facT">Copy table</button>
    </div>
@@ -150,6 +167,7 @@ details summary{cursor:pointer;font-weight:600}
     <input class="tsearch" id="sSearch" placeholder="Search course, CRN or instructor" aria-label="Search sections">
     <select id="sCamp" aria-label="Campus"></select>
     <select id="sMeth" aria-label="Method"></select>
+    <select id="sTod" aria-label="Time of day"></select>
     <label class="nw"><input type="checkbox" id="sTBA"> Unstaffed only</label>
     <button class="btn" data-copy="secT">Copy table</button>
    </div>
@@ -160,7 +178,12 @@ details summary{cursor:pointer;font-weight:600}
   <section id="v-crs" hidden>
    <h2>Enrollment by course</h2>
    <p class="note">“Could combine” looks for two or more non-making sections of the same course, campus and part of term whose students together would clear the makes line.</p>
-   <div class="bar"><button class="btn" data-copy="crsT">Copy table</button></div>
+   <div class="bar">
+    <select id="cCamp" aria-label="Campus"></select>
+    <select id="cTod" aria-label="Time of day"></select>
+    <label class="nw"><input type="checkbox" id="cSplit"> One row per course and campus</label>
+    <button class="btn" data-copy="crsT">Copy table</button>
+   </div>
    <div class="scroll"><table id="crsT"></table></div>
   </section>
 
@@ -169,6 +192,7 @@ details summary{cursor:pointer;font-weight:600}
    <div class="cards">
     <div><h2>Fill rate by campus</h2><div id="byCamp"></div></div>
     <div><h2>Fill rate by method</h2><div id="byMeth"></div></div>
+    <div><h2>Fill rate by time of day</h2><div id="byTod"></div></div>
    </div>
    <h3>Unstaffed sections that already have students</h3>
    <div class="scroll"><table id="tbaT"></table></div>
@@ -191,6 +215,7 @@ details summary{cursor:pointer;font-weight:600}
     <li>Full-time means the contract types ticked above (in this report 9 and 10 are full-time contracts and AD is adjunct).</li>
     <li>Paired corequisite sections (CORQ, e.g. MATH 0332 with MATH 1332) are counted as two sections, because the report lists them as two CRNs. They share students, so they make or cancel together.</li>
     <li>Fill rate = enrolled ÷ max enrollment, for sections with a max above 0.</li>
+    <li>Time of day uses the start time of a section's main meeting. A section belongs to the last band whose start time it has reached; anything earlier than band 1 goes in band 1. Sections with no set meeting time are grouped as “Online / TBA”.</li>
    </ul>
   </details>
  </div>
@@ -221,6 +246,36 @@ for (const [k, id] of [['cancel','tCancel'],['watch','tWatch'],['make','tMake'],
   $(id).value = T[k];
   $(id).addEventListener('input', () => { T[k] = num($(id).value); try { localStorage.setItem('enrT', JSON.stringify(T)); } catch(e) {} render(); });
 }
+
+// ---------- time-of-day bands (names and start times are editable) ----------
+let TOD = [{n:'Morning', s:'07:00'}, {n:'Afternoon', s:'12:00'}, {n:'Evening', s:'17:00'}];
+try { const saved = JSON.parse(localStorage.getItem('enrTOD') || 'null'); if (Array.isArray(saved) && saved.length === 3) TOD = saved; } catch(e) {}
+const NOTIME = 'Online / TBA';
+const toMin = hhmm => { const [h, m] = String(hhmm).split(':').map(Number); return h * 60 + (m || 0); };
+TOD.forEach((b, i) => {
+  $('tn' + i).value = b.n; $('ts' + i).value = b.s;
+  const save = () => {
+    TOD[i] = {n:$('tn' + i).value.trim() || 'Band ' + (i + 1), s:$('ts' + i).value || b.s};
+    try { localStorage.setItem('enrTOD', JSON.stringify(TOD)); } catch(e) {}
+    todSelects(); render();
+  };
+  $('tn' + i).addEventListener('input', save); $('ts' + i).addEventListener('change', save);
+});
+// which band a section falls in: the last band whose start it has reached
+function todIndex(s) {
+  if (s.stMin == null) return 3;                     // 3 = no set time
+  // check bands in order of start time, so bands typed out of order still work
+  const order = TOD.map((b, i) => [toMin(b.s), i]).sort((a, b) => a[0] - b[0]);
+  let k = order[0][1];                               // earlier than every band -> first band
+  for (const [m, i] of order) if (s.stMin >= m) k = i;
+  return k;
+}
+const todName = s => { const i = todIndex(s); return i === 3 ? NOTIME : TOD[i].n; };
+function todSelects() {
+  const opts = '<option value="">Any time of day</option>' + [...TOD.map(b => b.n), NOTIME].map((n, i) => `<option value="${i}">${esc(n)}</option>`).join('');
+  for (const id of ['sTod','cTod']) { const v = $(id).value; $(id).innerHTML = opts; $(id).value = v; }
+}
+todSelects();
 
 // ---------- reading the file ----------
 const drop = $('drop');
@@ -282,12 +337,15 @@ function build(rows, fname) {
       s = { crn, subj:g(r,'subj'), crse:g(r,'crse'), sec:g(r,'sec'), stat:g(r,'stat').toUpperCase() || 'A',
             camp:g(r,'camp'), ptrm:g(r,'ptrm'), start:g(r,'start'), meth:g(r,'meth'),
             cr:num(g(r,'cr')), max:num(g(r,'max')), enr:num(g(r,'enr')), attrs,
-            days:'', time:'', ...inst };
+            days:'', time:'', stMin:null, ...inst };
       by.set(crn, s);
     } else if (!s.ln && inst.ln) Object.assign(s, inst);  // take instructor from a later row if the first had none
     // meeting pattern: prefer the main meeting (SESS_IND 1), else the first one that is not TBA
     const d = g(r,'days');
-    if (d && d.toUpperCase() !== 'TBA' && (!s.days || g(r,'sess') === '1')) { s.days = d; s.time = clock(g(r,'st')) + '–' + clock(g(r,'et')); }
+    if (d && d.toUpperCase() !== 'TBA' && (!s.days || g(r,'sess') === '1')) {
+      s.days = d; s.time = clock(g(r,'st')) + '–' + clock(g(r,'et'));
+      const t = g(r,'st'); s.stMin = /^\d{3,4}$/.test(t) ? (+t.slice(0, -2)) * 60 + (+t.slice(-2)) : null;  // "1320" -> 800 minutes
+    }
   }
   SECTIONS = [];
   CANCELLED = 0;
@@ -316,6 +374,9 @@ function build(rows, fname) {
     i.checked ? UI.ftTypes.add(i.dataset.ct) : UI.ftTypes.delete(i.dataset.ct); render(); }));
 
   fillSelect('sCamp', 'All campuses', SECTIONS.map(s => s.camp));
+  fillSelect('cCamp', 'All campuses', SECTIONS.map(s => s.camp));
+  fillSelect('fCamp', 'Teaches at any campus', SECTIONS.map(s => s.camp));
+  [...$('fCamp').options].slice(1).forEach(o => { o.value = o.textContent; o.textContent = 'Teaches at campus ' + o.value; });
   fillSelect('sMeth', 'All methods', SECTIONS.map(s => s.meth));
   $('dropT').textContent = fname;
   $('dropS').textContent = by.size + ' CRNs read · drop another file to replace';
@@ -416,9 +477,11 @@ function loads(A) {
 }
 
 function renderFac(A) {
-  const q = $('fSearch').value.toLowerCase(), who = $('fWho').value, state = $('fState').value;
+  const q = $('fSearch').value.toLowerCase(), who = $('fWho').value, state = $('fState').value, camp = $('fCamp').value;
   const all = loads(A);
-  const rows = all.filter(f => (who === 'all' || f.ft) && (!state || f.state === state) && f.name.toLowerCase().includes(q));
+  all.forEach(f => f.camps = [...new Set(f.secs.map(s => s.camp))].sort().join(', '));
+  // campus filter keeps a person's whole load; it only chooses who is listed
+  const rows = all.filter(f => (who === 'all' || f.ft) && (!state || f.state === state) && (!camp || f.secs.some(s => s.camp === camp)) && f.name.toLowerCase().includes(q));
   const STATE = {full:'<span class="pill p-make">Full load made</span>', depends:'<span class="pill p-might">Needs might-make</span>', short:'<span class="pill p-risk">Short</span>'};
   const mx = Math.max(T.load * 1.4, ...rows.map(f => f.tot));
   const meter = f => `<div class="meter" title="made ${fmt(f.made)} + might ${fmt(f.might)}"><u style="width:${100 * (f.made + f.might) / mx}%"></u><i style="width:${100 * f.made / mx}%"></i><s style="left:${100 * T.load / mx}%"></s></div>`;
@@ -427,6 +490,7 @@ function renderFac(A) {
   table('facT', [
     {k:'name', h:'Faculty', v:f => f.name, f:f => `<b class="nw">${esc(f.name)}</b>`},
     {k:'ct', h:'Contract', v:f => f.ct},
+    {k:'camps', h:'Campuses', v:f => f.camps},
     {k:'n', h:'Sections', n:1, v:f => f.secs.length},
     {k:'tot', h:'Scheduled hrs', n:1, v:f => f.tot, f:f => fmt(f.tot)},
     {k:'made', h:'Made hrs', n:1, v:f => f.made, f:f => `<b>${fmt(f.made)}</b>`},
@@ -449,7 +513,7 @@ function renderFac(A) {
           (c.length ? '<ul>' + c.map(s => `<li><b>${esc(s.course)}-${esc(s.sec)}</b> · CRN ${esc(s.crn)} · ${esc(s.camp)} · ${esc(s.days)} ${esc(s.time)} · ${s.enr} enrolled · ${esc(s.name)} (${esc(s.ct || '—')})${s.corq ? ' <span class="tag">CORQ: moves with its pair</span>' : ''}</li>`).join('') + '</ul>'
                     : '<p class="note">None found in the same courses.</p>');
       }
-      return `<tr class="detail"><td colspan="10"><ul style="margin:0;padding-left:18px">${list}</ul>${bump}</td></tr>`;
+      return `<tr class="detail"><td colspan="11"><ul style="margin:0;padding-left:18px">${list}</ul>${bump}</td></tr>`;
     }
   });
   $('facT').querySelectorAll('tr.fac').forEach(tr => {
@@ -464,9 +528,9 @@ function renderSec(A) {
     `<button class="chip" data-st="${k}" aria-pressed="${UI.secStat.has(k)}">${LABEL[k]} · ${counts[k]}</button>`).join('');
   $('secChips').querySelectorAll('.chip').forEach(b => b.onclick = () => {
     const k = b.dataset.st; UI.secStat.has(k) ? UI.secStat.delete(k) : UI.secStat.add(k); render(); });
-  const q = $('sSearch').value.toLowerCase(), camp = $('sCamp').value, meth = $('sMeth').value, tba = $('sTBA').checked;
+  const q = $('sSearch').value.toLowerCase(), camp = $('sCamp').value, meth = $('sMeth').value, tba = $('sTBA').checked, tod = $('sTod').value;
   const rows = A.filter(s => (UI.secStat.has(s.st8) || (s.st8 === 'hold' && !counts.hold)) &&
-    (!camp || s.camp === camp) && (!meth || s.meth === meth) && (!tba || !s.name) &&
+    (!camp || s.camp === camp) && (!meth || s.meth === meth) && (!tba || !s.name) && (tod === '' || todIndex(s) === +tod) &&
     (s.course + ' ' + s.crn + ' ' + s.name + ' ' + s.sec).toLowerCase().includes(q));
   table('secT', [
     {k:'course', h:'Course', v:s => s.course + s.sec, f:s => `<b class="nw">${esc(s.course)}-${esc(s.sec)}</b>`},
@@ -474,7 +538,9 @@ function renderSec(A) {
     {k:'camp', h:'Campus', v:s => s.camp},
     {k:'ptrm', h:'Term part', v:s => s.ptrm},
     {k:'meth', h:'Method', v:s => s.meth},
-    {k:'when', h:'Days / time', v:s => s.days + s.time, f:s => `<span class="nw">${esc(s.days)} ${esc(s.time)}</span>`},
+    {k:'when', h:'Days / time', v:s => s.stMin ?? 9999, f:s => `<span class="nw">${esc(s.days)} ${esc(s.time)}</span>`},
+    // sorts by band, then by start time inside the band
+    {k:'tod', h:'Time of day', v:s => todIndex(s) * 10000 + (s.stMin ?? 0), f:s => `<span class="nw">${esc(todName(s))}</span>`},
     {k:'name', h:'Instructor', v:s => s.name || '~', f:s => s.name ? esc(s.name) : '<i class="note">TBA</i>'},
     {k:'ct', h:'Contract', v:s => s.ct},
     {k:'cr', h:'Cr', n:1, v:s => s.cr},
@@ -487,10 +553,12 @@ function renderSec(A) {
 }
 
 function renderCrs(A) {
-  const G = new Map(), live = A.filter(s => s.st8 !== 'hold');
+  const camp = $('cCamp').value, tod = $('cTod').value, split = $('cSplit').checked;
+  const G = new Map(), live = A.filter(s => s.st8 !== 'hold' && (!camp || s.camp === camp) && (tod === '' || todIndex(s) === +tod));
   for (const s of live) {
-    let c = G.get(s.course);
-    if (!c) G.set(s.course, c = {course:s.course, n:0, enr:0, seats:0, make:0, might:0, risk:0, cancel:0, tba:0, groups:new Map()});
+    const key = split ? s.course + '|' + s.camp : s.course;   // one row per course, or per course + campus
+    let c = G.get(key);
+    if (!c) G.set(key, c = {course:s.course, camp:split ? s.camp : (camp || 'All'), n:0, enr:0, seats:0, make:0, might:0, risk:0, cancel:0, tba:0, groups:new Map()});
     c.n++; c.enr += s.enr; if (s.max > 0) c.seats += s.max; c[s.st8]++; if (!s.name) c.tba++;
     if (s.st8 !== 'make') { const gk = s.camp + '|' + s.ptrm + '|' + s.meth; (c.groups.get(gk) || c.groups.set(gk, []).get(gk)).push(s); }
   }
@@ -499,7 +567,8 @@ function renderCrs(A) {
       .map(g => `${g.length} ${esc(g[0].camp)}/${esc(g[0].ptrm)} sections → ${g.reduce((a, s) => a + s.enr, 0)} students`);
   }
   table('crsT', [
-    {k:'course', h:'Course', v:c => c.course, f:c => `<b>${esc(c.course)}</b>`},
+    {k:'course', h:'Course', v:c => c.course + c.camp, f:c => `<b class="nw">${esc(c.course)}</b>`},
+    {k:'camp', h:'Campus', v:c => c.camp + c.course},
     {k:'n', h:'Sections', n:1, v:c => c.n},
     {k:'enr', h:'Enrolled', n:1, v:c => c.enr},
     {k:'seats', h:'Seats', n:1, v:c => c.seats},
@@ -522,6 +591,7 @@ function renderMore(A) {
       `<div class="hrow"><span><b>${esc(k)}</b> · ${g.n}</span><div class="meter"><i style="width:${Math.min(100, 100 * g.e / g.m)}%"></i></div><span class="n">${pct(g.e, g.m)} · ${g.e}/${g.m}</span></div>`).join('');
   };
   fill('camp', 'byCamp'); fill('meth', 'byMeth');
+  live.forEach(s => s.todN = todName(s)); fill('todN', 'byTod');
   const base = [
     {k:'course', h:'Section', v:s => s.course + s.sec, f:s => `<b class="nw">${esc(s.course)}-${esc(s.sec)}</b>`},
     {k:'crn', h:'CRN', v:s => s.crn},
@@ -553,7 +623,7 @@ $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => {
   render();
 });
 ['fSearch','sSearch'].forEach(id => $(id).addEventListener('input', render));
-['fWho','fState','sCamp','sMeth','sTBA','oHold','oDual'].forEach(id => $(id).addEventListener('change', render));
+['fWho','fState','fCamp','sCamp','sMeth','sTod','sTBA','cCamp','cTod','cSplit','oHold','oDual'].forEach(id => $(id).addEventListener('change', render));
 
 document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
   // copy the visible table as tab-separated rows, which paste straight into Excel
