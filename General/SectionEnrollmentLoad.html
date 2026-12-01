@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Section Enrollment &amp; Load</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a department chair's working desk tool, calm and exact, like a good newspaper graphics desk.
+   IDEA: the registrar's enrollment report, but sorted into "made / might / danger / cancel" piles.
+   PICTURE: before upload, a big drop zone; after, a status strip of every section plus the faculty-load table.
+   COLOUR and TYPE: sky #4fb3e8 field, ink #10223a, orange #ff7a1a for danger; Outfit 600 + Inter.
+   LAYOUT: sky band (title, upload, thresholds, headline figures), then tabs: Faculty load, Sections, Courses, More to watch. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8f0f8);--mute:light-dark(#4d5f75,#9fb2c8);
+ --sky:light-dark(#4fb3e8,#1d5f86);--skyink:light-dark(#10223a,#f2f8fd);--line:light-dark(#dbe4ee,#21364f);
+ --panel:light-dark(#f4f8fc,#11223a);--org:#ff7a1a;
+ --make:light-dark(#1b6fa8,#5cb8f0);--might:light-dark(#8ccbef,#2f6f98);--risk:#ff7a1a;--cancel:light-dark(#c62f2f,#ff6b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px)}h2{font-size:24px;margin-bottom:10px}h3{font-size:18px;margin:22px 0 8px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.top{background:var(--sky);color:var(--skyink)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{max-width:66ch;margin:10px 0 20px}
+.drop{border:2px dashed currentColor;border-radius:14px;padding:clamp(22px,4vw,44px);text-align:center;cursor:pointer;background:light-dark(#ffffff55,#0b172655)}
+.drop.over{background:light-dark(#ffffffaa,#0b1726aa)}
+.drop strong{font:600 22px Outfit,sans-serif;display:block;margin-bottom:4px}
+.drop.small{padding:12px 16px;text-align:left;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.drop.small strong{font-size:17px;margin:0}
+input[type=file]{position:absolute;left:-9999px}
+.err{background:var(--cancel);color:#fff;padding:10px 14px;border-radius:8px;margin-top:12px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin-top:18px}
+.rule{background:light-dark(#ffffff,#10223a);color:var(--ink);border-radius:10px;padding:10px 12px}
+.rule label{display:block;font-size:13px;color:var(--mute)}
+.rule input{font:600 22px Outfit,sans-serif;width:5ch;border:1px solid var(--line);border-radius:6px;padding:2px 6px;background:var(--bg);color:var(--ink);min-height:44px}
+.rule .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:18px;margin-top:22px}
+.figs b{display:block;font:600 clamp(28px,4vw,40px)/1 Outfit,sans-serif}
+.figs span{font-size:14px}
+.strip{display:flex;height:34px;border-radius:8px;overflow:hidden;margin-top:18px;background:#fff3}
+.strip div{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:8px}
+.opts{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:14px;font-size:14px;align-items:center}
+.opts label{display:flex;gap:6px;align-items:center;min-height:32px}
+#ftTypes{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--make)}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;padding:0 max(5vw,16px)}
+.tabs button{flex:none;font:600 16px Outfit,sans-serif;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);padding:12px 14px;min-height:48px;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--org)}
+button,select,.tsearch{font:inherit;font-size:16px;color:var(--ink)}
+:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:4px 0 12px}
+.bar select,.tsearch{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--bg)}
+.tsearch{flex:1 1 220px}
+.btn{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:6px 14px;cursor:pointer}
+.chip{min-height:36px;border-radius:999px;border:1px solid var(--line);background:var(--bg);padding:4px 12px;cursor:pointer;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel);font-weight:600;white-space:nowrap;position:sticky;top:0}
+th[data-k]{cursor:pointer}th[data-k]:hover{text-decoration:underline}
+th.sorted::after{content:" ▾"}th.sorted.asc::after{content:" ▴"}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.nw{white-space:nowrap}
+tr.fac{cursor:pointer}tr.fac:hover td{background:var(--panel)}
+tr.detail td{background:var(--panel);padding:12px 16px}
+.pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;color:#fff;white-space:nowrap}
+.p-make{background:var(--make)}.p-might{background:var(--might);color:#10223a}.p-risk{background:var(--risk);color:#10223a}.p-cancel{background:var(--cancel)}.p-hold{background:#7a8899}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:11px;margin:1px 2px 1px 0;white-space:nowrap}
+.meter{height:10px;border-radius:5px;background:var(--line);position:relative;min-width:90px;overflow:hidden}
+.meter i{position:absolute;inset:0 auto 0 0;background:var(--make)}.meter u{position:absolute;inset:0 auto 0 0;background:var(--might)}
+.meter s{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+.note{color:var(--mute);font-size:14px;max-width:80ch}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:22px}
+.hrow{display:grid;grid-template-columns:8em minmax(0,1fr) 7em;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.hrow .meter{height:14px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+[hidden]{display:none!important}
+details summary{cursor:pointer;font-weight:600}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:600px){table{font-size:13px}.hrow{grid-template-columns:6em minmax(0,1fr) 5.5em}}
+</style>
+</head>
+<body>
+<header class="band top">
+ <div class="wrap">
+  <h1>Which sections will make, and who still needs a full load?</h1>
+  <p class="lede">Upload the department's load report (Excel or CSV). Everything is worked out in this browser window; the file is not sent anywhere.</p>
+  <label class="drop" id="drop" for="file">
+   <strong id="dropT">Drop the load spreadsheet here</strong>
+   <span id="dropS">or click to choose a .xlsx, .xls or .csv file</span>
+  </label>
+  <input type="file" id="file" accept=".xlsx,.xls,.csv">
+  <div id="err" class="err" hidden></div>
+
+  <div class="rules">
+   <div class="rule"><label for="tCancel"><span class="sw" style="background:var(--cancel)"></span>Cancel list: fewer than</label><input id="tCancel" type="number" min="0" value="5"> students</div>
+   <div class="rule"><label for="tWatch"><span class="sw" style="background:var(--risk)"></span>In danger: fewer than</label><input id="tWatch" type="number" min="0" value="10"> students</div>
+   <div class="rule"><label for="tMake"><span class="sw" style="background:var(--make)"></span>Makes: more than</label><input id="tMake" type="number" min="0" value="15"> students</div>
+   <div class="rule"><label for="tLoad"><span class="sw" style="background:var(--ink)"></span>Full-time load: at least</label><input id="tLoad" type="number" min="0" value="15"> credit hrs</div>
+  </div>
+  <p class="note" style="color:inherit;opacity:.85;margin-top:8px">Between “in danger” and “makes” is <b>might make</b>. With the defaults: 16+ makes, 10–15 might make, 5–9 in danger, 0–4 cancel list.</p>
+
+  <div id="summary" hidden>
+   <div class="figs" id="figs"></div>
+   <div class="strip" id="strip"></div>
+   <div class="legend" id="legend"></div>
+   <div class="opts">
+    <label><input type="checkbox" id="oHold"> Include on-hold sections (STAT H)</label>
+    <label><input type="checkbox" id="oDual"> Leave out dual-credit sections</label>
+    <span id="ftTypes"></span>
+   </div>
+  </div>
+ </div>
+</header>
+
+<nav class="tabs" id="tabs" role="tablist" hidden>
+ <button role="tab" data-t="fac" aria-selected="true">Faculty load</button>
+ <button role="tab" data-t="sec" aria-selected="false">All sections</button>
+ <button role="tab" data-t="crs" aria-selected="false">By course</button>
+ <button role="tab" data-t="more" aria-selected="false">More to watch</button>
+</nav>
+
+<main class="band" id="main" hidden>
+ <div class="wrap">
+  <!-- Faculty load -->
+  <section id="v-fac">
+   <h2>Faculty load from sections that make</h2>
+   <p class="note">“Made” counts only sections above the makes line. Click a name to see their sections and, if they are short, adjunct-taught sections of the same courses that already make (possible reassignments).</p>
+   <div class="bar">
+    <input class="tsearch" id="fSearch" placeholder="Search faculty" aria-label="Search faculty">
+    <select id="fWho" aria-label="Which faculty"><option value="ft">Full-time contracts only</option><option value="all">Everyone with sections</option></select>
+    <select id="fState" aria-label="Load status"><option value="">Any load status</option><option value="short">Short</option><option value="depends">Needs might-make</option><option value="full">Full load made</option></select>
+    <button class="btn" data-copy="facT">Copy table</button>
+   </div>
+   <div class="scroll"><table id="facT"></table></div>
+  </section>
+
+  <!-- Sections -->
+  <section id="v-sec" hidden>
+   <h2>All sections</h2>
+   <div class="bar" id="secChips"></div>
+   <div class="bar">
+    <input class="tsearch" id="sSearch" placeholder="Search course, CRN or instructor" aria-label="Search sections">
+    <select id="sCamp" aria-label="Campus"></select>
+    <select id="sMeth" aria-label="Method"></select>
+    <label class="nw"><input type="checkbox" id="sTBA"> Unstaffed only</label>
+    <button class="btn" data-copy="secT">Copy table</button>
+   </div>
+   <div class="scroll"><table id="secT"></table></div>
+  </section>
+
+  <!-- Courses -->
+  <section id="v-crs" hidden>
+   <h2>Enrollment by course</h2>
+   <p class="note">“Could combine” looks for two or more non-making sections of the same course, campus and part of term whose students together would clear the makes line.</p>
+   <div class="bar"><button class="btn" data-copy="crsT">Copy table</button></div>
+   <div class="scroll"><table id="crsT"></table></div>
+  </section>
+
+  <!-- More -->
+  <section id="v-more" hidden>
+   <div class="cards">
+    <div><h2>Fill rate by campus</h2><div id="byCamp"></div></div>
+    <div><h2>Fill rate by method</h2><div id="byMeth"></div></div>
+   </div>
+   <h3>Unstaffed sections that already have students</h3>
+   <div class="scroll"><table id="tbaT"></table></div>
+   <h3>Full or over the enrollment cap</h3>
+   <p class="note">Courses that keep filling are candidates for another section; over-cap sections may need a cap or room check.</p>
+   <div class="scroll"><table id="fullT"></table></div>
+   <h3>Later-start sections not yet making</h3>
+   <p class="note">These start after the main term begins, so they still have time to fill. Treat them separately before cancelling.</p>
+   <div class="scroll"><table id="lateT"></table></div>
+   <h3>Adjunct credit totals</h3>
+   <p class="note">Useful for checking adjunct caps and spotting sections that could go to full-time faculty.</p>
+   <div class="scroll"><table id="adjT"></table></div>
+  </section>
+
+  <details style="margin-top:32px"><summary>How the numbers are worked out</summary>
+   <ul class="note">
+    <li>Rows with the same CRN (lab or extra meeting rows) are merged into one section; credits are counted once.</li>
+    <li>Cancelled sections (STAT C) are always left out. On-hold sections (STAT H) are left out unless you tick the box.</li>
+    <li>Credit hours are multiplied by the instructor's % responsibility (%RSP) when a section is shared.</li>
+    <li>Full-time means the contract types ticked above (in this report 9 and 10 are full-time contracts and AD is adjunct).</li>
+    <li>Paired corequisite sections (CORQ, e.g. MATH 0332 with MATH 1332) are counted as two sections, because the report lists them as two CRNs. They share students, so they make or cancel together.</li>
+    <li>Fill rate = enrolled ÷ max enrollment, for sections with a max above 0.</li>
+   </ul>
+  </details>
+ </div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+// ---------- small helpers ----------
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = parseFloat(String(v).replace(/[^0-9.\-]/g, '')); return isNaN(n) ? 0 : n; };
+const fmt = n => (Math.round(n * 10) / 10).toString();
+const pct = (a, b) => b > 0 ? Math.round(100 * a / b) + '%' : '—';
+const LABEL = {make:'Makes', might:'Might make', risk:'In danger', cancel:'Cancel list', hold:'On hold'};
+const ORDER = {cancel:0, risk:1, might:2, make:3, hold:4};
+
+// ---------- app state ----------
+let SECTIONS = [];      // one object per CRN after merging rows
+let CANCELLED = 0;      // count of STAT C sections (always excluded)
+const T = {cancel:5, watch:10, make:15, load:15};
+const UI = {tab:'fac', ftTypes:null, secStat:new Set(['make','might','risk','cancel']), sort:{}, open:new Set()};
+
+// remember thresholds between visits (optional; fails quietly)
+try { Object.assign(T, JSON.parse(localStorage.getItem('enrT') || '{}')); } catch(e) {}
+for (const [k, id] of [['cancel','tCancel'],['watch','tWatch'],['make','tMake'],['load','tLoad']]) {
+  $(id).value = T[k];
+  $(id).addEventListener('input', () => { T[k] = num($(id).value); try { localStorage.setItem('enrT', JSON.stringify(T)); } catch(e) {} render(); });
+}
+
+// ---------- reading the file ----------
+const drop = $('drop');
+['dragover','dragenter'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(e => drop.addEventListener(e, () => drop.classList.remove('over')));
+drop.addEventListener('drop', ev => { ev.preventDefault(); if (ev.dataTransfer.files[0]) readFile(ev.dataTransfer.files[0]); });
+$('file').addEventListener('change', ev => { if (ev.target.files[0]) readFile(ev.target.files[0]); });
+
+function showErr(msg) { $('err').textContent = msg; $('err').hidden = !msg; }
+
+function readFile(f) {
+  showErr('');
+  if (typeof XLSX === 'undefined') return showErr('The spreadsheet reader did not load. Check the internet connection and reload the page.');
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      // SheetJS reads both Excel and CSV; first sheet only
+      const wb = XLSX.read(r.result, {type:'array', raw:true});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, {defval:'', raw:false});
+      build(rows, f.name);
+    } catch (e) { showErr('Could not read that file: ' + e.message); }
+  };
+  r.readAsArrayBuffer(f);
+}
+
+// find a column by trying several header names (case and spacing ignored)
+function picker(headers) {
+  const norm = s => String(s).toUpperCase().replace(/[^A-Z%]/g, '');
+  const map = {}; headers.forEach(h => map[norm(h)] = h);
+  return (...names) => { for (const n of names) if (map[norm(n)] !== undefined) return map[norm(n)]; return null; };
+}
+
+function build(rows, fname) {
+  if (!rows.length) return showErr('That sheet looks empty.');
+  const col = picker(Object.keys(rows[0]));
+  const C = {
+    crn: col('CRN'), subj: col('SUBJ','Subject'), crse: col('CRSE','Course'), sec: col('SEC','Section'),
+    stat: col('STAT','Status'), camp: col('C','Campus'), ptrm: col('PTRM','Part of term'), start: col('START_DATE'),
+    meth: col('INST_MTHD','Method'), cr: col('CRDHRS','Credit hours','Credits'), max: col('MAX_ENRL','Max'),
+    enr: col('CR_ENRL','Enrollment','Enrolled'), sess: col('SESS_IND'), days: col('DAYS'), st: col('START_TIME'), et: col('END_TIME'),
+    gid: col('GID'), ln: col('LNAME','Last name'), fn: col('FNAME','First name'), rsp: col('%RSP'),
+    ct: col('CNTR_TYPE','Contract type'), attr: col('SECT_ATTR','Attributes')
+  };
+  const need = {crn:'CRN', crse:'CRSE', cr:'CRDHRS', enr:'CR_ENRL', ln:'LNAME'};
+  const missing = Object.keys(need).filter(k => !C[k]).map(k => need[k]);
+  if (missing.length) return showErr('Missing column(s): ' + missing.join(', ') + '. The first row of the sheet should hold the column names.');
+  const g = (r, k) => C[k] ? String(r[C[k]] ?? '').trim() : '';
+
+  // merge rows that share a CRN
+  const by = new Map();
+  for (const r of rows) {
+    const crn = g(r,'crn'); if (!crn) continue;
+    const isTBA = s => !s || s.toUpperCase() === 'TBA';
+    const inst = { gid:g(r,'gid'), ln:isTBA(g(r,'ln')) ? '' : g(r,'ln'), fn:isTBA(g(r,'fn')) ? '' : g(r,'fn'), ct:g(r,'ct'), rsp:num(g(r,'rsp')) || 100 };
+    let s = by.get(crn);
+    if (!s) {
+      const attrs = g(r,'attr').split(/\s+/).filter(Boolean);
+      s = { crn, subj:g(r,'subj'), crse:g(r,'crse'), sec:g(r,'sec'), stat:g(r,'stat').toUpperCase() || 'A',
+            camp:g(r,'camp'), ptrm:g(r,'ptrm'), start:g(r,'start'), meth:g(r,'meth'),
+            cr:num(g(r,'cr')), max:num(g(r,'max')), enr:num(g(r,'enr')), attrs,
+            days:'', time:'', ...inst };
+      by.set(crn, s);
+    } else if (!s.ln && inst.ln) Object.assign(s, inst);  // take instructor from a later row if the first had none
+    // meeting pattern: prefer the main meeting (SESS_IND 1), else the first one that is not TBA
+    const d = g(r,'days');
+    if (d && d.toUpperCase() !== 'TBA' && (!s.days || g(r,'sess') === '1')) { s.days = d; s.time = clock(g(r,'st')) + '–' + clock(g(r,'et')); }
+  }
+  SECTIONS = [];
+  CANCELLED = 0;
+  for (const s of by.values()) {
+    if (s.stat === 'C') { CANCELLED++; continue; }
+    const p = s.crse.padStart(4, '0');
+    s.course = (s.subj + ' ' + p).trim();
+    s.name = s.ln ? s.ln + (s.fn ? ', ' + s.fn : '') : '';
+    s.key = s.gid || s.name;            // GID keeps two people with the same name apart
+    s.dual = s.attrs.includes('DUAL'); s.corq = s.attrs.includes('CORQ'); s.hnrs = s.attrs.includes('HNRS');
+    s.startD = Date.parse(s.start) || 0;
+    if (!s.days) { s.days = s.meth.endsWith('I') ? 'Online' : 'TBA'; s.time = ''; }
+    SECTIONS.push(s);
+  }
+  // the most common start date counts as "the start of term"; anything later is a later start
+  const cnt = {}; SECTIONS.forEach(s => s.startD && (cnt[s.startD] = (cnt[s.startD] || 0) + 1));
+  const mainStart = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || 0;
+  SECTIONS.forEach(s => s.late = s.startD > mainStart);
+
+  // contract types: default everything except AD (adjunct) and blank counts as full-time
+  const types = [...new Set(SECTIONS.map(s => s.ct).filter(Boolean))].sort();
+  UI.ftTypes = new Set(types.filter(t => t.toUpperCase() !== 'AD'));
+  $('ftTypes').innerHTML = 'Full-time contract types: ' + types.map(t =>
+    `<label><input type="checkbox" data-ct="${esc(t)}" ${UI.ftTypes.has(t) ? 'checked' : ''}> ${esc(t)}</label>`).join('');
+  $('ftTypes').querySelectorAll('input').forEach(i => i.addEventListener('change', () => {
+    i.checked ? UI.ftTypes.add(i.dataset.ct) : UI.ftTypes.delete(i.dataset.ct); render(); }));
+
+  fillSelect('sCamp', 'All campuses', SECTIONS.map(s => s.camp));
+  fillSelect('sMeth', 'All methods', SECTIONS.map(s => s.meth));
+  $('dropT').textContent = fname;
+  $('dropS').textContent = by.size + ' CRNs read · drop another file to replace';
+  drop.classList.add('small');
+  ['summary','tabs','main'].forEach(id => $(id).hidden = false);
+  render();
+}
+
+function clock(t) {           // "810" -> "8:10a", "1935" -> "7:35p"
+  if (!/^\d{3,4}$/.test(t)) return t || '';
+  const h = +t.slice(0, -2), m = t.slice(-2);
+  return ((h + 11) % 12 + 1) + ':' + m + (h < 12 ? 'a' : 'p');
+}
+function fillSelect(id, all, vals) {
+  $(id).innerHTML = `<option value="">${all}</option>` + [...new Set(vals.filter(Boolean))].sort().map(v => `<option>${esc(v)}</option>`).join('');
+}
+
+// ---------- the rules ----------
+function status(s) {
+  if (s.stat === 'H') return 'hold';
+  if (s.enr > T.make) return 'make';
+  if (s.enr >= T.watch) return 'might';
+  if (s.enr >= T.cancel) return 'risk';
+  return 'cancel';
+}
+// sections in play after the two options in the header
+function active() {
+  return SECTIONS.filter(s => ($('oHold').checked || s.stat !== 'H') && !($('oDual').checked && s.dual))
+                 .map(s => (s.st8 = status(s), s));
+}
+const pill = st => `<span class="pill p-${st}">${LABEL[st]}</span>`;
+const tags = s => [s.corq && 'CORQ', s.dual && 'DUAL', s.hnrs && 'HNRS', s.late && 'Late start', s.max > 0 && s.enr > s.max && 'Over cap', !s.name && 'Unstaffed']
+  .filter(Boolean).map(t => `<span class="tag">${t}</span>`).join('');
+
+// ---------- sortable table builder ----------
+// cols: [{k, h, n(numeric?), v(row)=>sort value, f(row)=>cell html}]
+function table(id, cols, rows, defSort, extra) {
+  const st = UI.sort[id] || (UI.sort[id] = {...defSort});
+  const c = cols.find(c => c.k === st.k) || cols[0];
+  rows.sort((a, b) => { const x = c.v(a), y = c.v(b); return (x < y ? -1 : x > y ? 1 : 0) * (st.asc ? 1 : -1); });
+  const head = '<thead><tr>' + cols.map(c => `<th data-k="${c.k}" class="${c.n ? 'n' : ''} ${c.k === st.k ? 'sorted' + (st.asc ? ' asc' : '') : ''}">${c.h}</th>`).join('') + '</tr></thead>';
+  const body = rows.length ? rows.map(r => (extra ? extra.row(r) : '<tr>') + cols.map(c => `<td class="${c.n ? 'n' : ''}">${c.f ? c.f(r) : esc(c.v(r))}</td>`).join('') + '</tr>' + (extra ? extra.after(r) : '')).join('')
+                           : `<tr><td colspan="${cols.length}" class="note">Nothing to show with these settings.</td></tr>`;
+  $(id).innerHTML = head + '<tbody>' + body + '</tbody>';
+  $(id).querySelectorAll('th[data-k]').forEach(th => th.onclick = () => {
+    const k = th.dataset.k; UI.sort[id] = {k, asc: st.k === k ? !st.asc : !cols.find(c => c.k === k).n}; render(); });
+}
+
+// ---------- render everything ----------
+function render() {
+  if (!SECTIONS.length) return;
+  const A = active();
+  renderTop(A);
+  if (UI.tab === 'fac') renderFac(A);
+  if (UI.tab === 'sec') renderSec(A);
+  if (UI.tab === 'crs') renderCrs(A);
+  if (UI.tab === 'more') renderMore(A);
+}
+
+function renderTop(A) {
+  const n = {make:0, might:0, risk:0, cancel:0, hold:0};
+  A.forEach(s => n[s.st8]++);
+  const live = A.filter(s => s.st8 !== 'hold');
+  const enr = live.reduce((a, s) => a + s.enr, 0), seats = live.filter(s => s.max > 0).reduce((a, s) => a + s.max, 0);
+  const fac = loads(A).filter(f => f.ft);
+  const short = fac.filter(f => f.made < T.load).length;
+  $('figs').innerHTML = [
+    [live.length, 'active sections' + (CANCELLED ? ` (${CANCELLED} already cancelled)` : '')],
+    [enr.toLocaleString(), 'students enrolled · ' + pct(live.filter(s => s.max > 0).reduce((a, s) => a + s.enr, 0), seats) + ' of seats filled'],
+    [n.make, 'sections making'],
+    [n.risk + n.cancel, 'in danger or on the cancel list'],
+    [`${short} of ${fac.length}`, 'full-time faculty below ' + T.load + ' made credit hrs'],
+    [live.filter(s => !s.name).length, 'unstaffed sections']
+  ].map(([b, t]) => `<div><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+  const tot = A.length || 1;
+  $('strip').innerHTML = ['make','might','risk','cancel','hold'].filter(k => n[k]).map(k =>
+    `<div class="p-${k}" style="width:${100 * n[k] / tot}%" title="${LABEL[k]}: ${n[k]}">${n[k] / tot > .06 ? n[k] : ''}</div>`).join('');
+  $('legend').innerHTML = ['make','might','risk','cancel','hold'].filter(k => n[k]).map(k =>
+    `<span><span class="pill p-${k}">${n[k]}</span> ${LABEL[k]}</span>`).join('');
+}
+
+// faculty totals from a list of sections
+function loads(A) {
+  const F = new Map();
+  for (const s of A) {
+    if (!s.name || s.st8 === 'hold') continue;
+    let f = F.get(s.key);
+    if (!f) F.set(s.key, f = {key:s.key, name:s.name, ct:s.ct, ft:UI.ftTypes.has(s.ct), secs:[], tot:0, make:0, might:0, risk:0, cancel:0});
+    const cr = s.cr * s.rsp / 100;
+    f.secs.push(s); f.tot += cr; f[s.st8] += cr;
+  }
+  for (const f of F.values()) {
+    f.made = f.make;
+    f.short = Math.max(0, T.load - f.made);
+    f.state = f.made >= T.load ? 'full' : f.made + f.might >= T.load ? 'depends' : 'short';
+  }
+  return [...F.values()];
+}
+
+function renderFac(A) {
+  const q = $('fSearch').value.toLowerCase(), who = $('fWho').value, state = $('fState').value;
+  const all = loads(A);
+  const rows = all.filter(f => (who === 'all' || f.ft) && (!state || f.state === state) && f.name.toLowerCase().includes(q));
+  const STATE = {full:'<span class="pill p-make">Full load made</span>', depends:'<span class="pill p-might">Needs might-make</span>', short:'<span class="pill p-risk">Short</span>'};
+  const mx = Math.max(T.load * 1.4, ...rows.map(f => f.tot));
+  const meter = f => `<div class="meter" title="made ${fmt(f.made)} + might ${fmt(f.might)}"><u style="width:${100 * (f.made + f.might) / mx}%"></u><i style="width:${100 * f.made / mx}%"></i><s style="left:${100 * T.load / mx}%"></s></div>`;
+  // adjunct-taught sections that make, keyed by course, for reassignment ideas
+  const adj = A.filter(s => s.st8 === 'make' && s.name && !UI.ftTypes.has(s.ct));
+  table('facT', [
+    {k:'name', h:'Faculty', v:f => f.name, f:f => `<b class="nw">${esc(f.name)}</b>`},
+    {k:'ct', h:'Contract', v:f => f.ct},
+    {k:'n', h:'Sections', n:1, v:f => f.secs.length},
+    {k:'tot', h:'Scheduled hrs', n:1, v:f => f.tot, f:f => fmt(f.tot)},
+    {k:'made', h:'Made hrs', n:1, v:f => f.made, f:f => `<b>${fmt(f.made)}</b>`},
+    {k:'might', h:'Might-make hrs', n:1, v:f => f.might, f:f => fmt(f.might)},
+    {k:'risk', h:'Danger + cancel hrs', n:1, v:f => f.risk + f.cancel, f:f => fmt(f.risk + f.cancel)},
+    {k:'short', h:'Hrs short', n:1, v:f => f.short, f:f => f.short ? `<b style="color:var(--cancel)">${fmt(f.short)}</b>` : '0'},
+    {k:'bar', h:'Made / might vs. load', v:f => f.made + f.might / 100, f:meter},
+    {k:'state', h:'Status', v:f => ({short:0, depends:1, full:2})[f.state], f:f => STATE[f.state]}
+  ], rows, {k:'short', asc:false}, {
+    row: f => `<tr class="fac" data-key="${esc(f.key)}" tabindex="0" aria-expanded="${UI.open.has(f.key)}">`,
+    after: f => {
+      if (!UI.open.has(f.key)) return '';
+      const list = f.secs.slice().sort((a, b) => ORDER[a.st8] - ORDER[b.st8]).map(s =>
+        `<li>${pill(s.st8)} <b>${esc(s.course)}-${esc(s.sec)}</b> · CRN ${esc(s.crn)} · ${esc(s.camp)} · ${esc(s.days)} ${esc(s.time)} · ${s.enr}/${s.max || '—'} enrolled · ${fmt(s.cr * s.rsp / 100)} hrs ${tags(s)}</li>`).join('');
+      let bump = '';
+      if (f.short > 0 && f.ft) {
+        const courses = new Set(f.secs.map(s => s.course));
+        const c = adj.filter(s => courses.has(s.course) && s.key !== f.key).sort((a, b) => b.enr - a.enr);
+        bump = `<p style="margin:10px 0 4px"><b>Possible reassignments</b> — making sections of courses ${esc(f.name.split(',')[0])} already teaches, now taught by non-full-time instructors:</p>` +
+          (c.length ? '<ul>' + c.map(s => `<li><b>${esc(s.course)}-${esc(s.sec)}</b> · CRN ${esc(s.crn)} · ${esc(s.camp)} · ${esc(s.days)} ${esc(s.time)} · ${s.enr} enrolled · ${esc(s.name)} (${esc(s.ct || '—')})${s.corq ? ' <span class="tag">CORQ: moves with its pair</span>' : ''}</li>`).join('') + '</ul>'
+                    : '<p class="note">None found in the same courses.</p>');
+      }
+      return `<tr class="detail"><td colspan="10"><ul style="margin:0;padding-left:18px">${list}</ul>${bump}</td></tr>`;
+    }
+  });
+  $('facT').querySelectorAll('tr.fac').forEach(tr => {
+    const toggle = () => { const k = tr.dataset.key; UI.open.has(k) ? UI.open.delete(k) : UI.open.add(k); render(); };
+    tr.onclick = toggle; tr.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), toggle());
+  });
+}
+
+function renderSec(A) {
+  const counts = {}; A.forEach(s => counts[s.st8] = (counts[s.st8] || 0) + 1);
+  $('secChips').innerHTML = ['make','might','risk','cancel','hold'].filter(k => counts[k]).map(k =>
+    `<button class="chip" data-st="${k}" aria-pressed="${UI.secStat.has(k)}">${LABEL[k]} · ${counts[k]}</button>`).join('');
+  $('secChips').querySelectorAll('.chip').forEach(b => b.onclick = () => {
+    const k = b.dataset.st; UI.secStat.has(k) ? UI.secStat.delete(k) : UI.secStat.add(k); render(); });
+  const q = $('sSearch').value.toLowerCase(), camp = $('sCamp').value, meth = $('sMeth').value, tba = $('sTBA').checked;
+  const rows = A.filter(s => (UI.secStat.has(s.st8) || (s.st8 === 'hold' && !counts.hold)) &&
+    (!camp || s.camp === camp) && (!meth || s.meth === meth) && (!tba || !s.name) &&
+    (s.course + ' ' + s.crn + ' ' + s.name + ' ' + s.sec).toLowerCase().includes(q));
+  table('secT', [
+    {k:'course', h:'Course', v:s => s.course + s.sec, f:s => `<b class="nw">${esc(s.course)}-${esc(s.sec)}</b>`},
+    {k:'crn', h:'CRN', v:s => s.crn},
+    {k:'camp', h:'Campus', v:s => s.camp},
+    {k:'ptrm', h:'Term part', v:s => s.ptrm},
+    {k:'meth', h:'Method', v:s => s.meth},
+    {k:'when', h:'Days / time', v:s => s.days + s.time, f:s => `<span class="nw">${esc(s.days)} ${esc(s.time)}</span>`},
+    {k:'name', h:'Instructor', v:s => s.name || '~', f:s => s.name ? esc(s.name) : '<i class="note">TBA</i>'},
+    {k:'ct', h:'Contract', v:s => s.ct},
+    {k:'cr', h:'Cr', n:1, v:s => s.cr},
+    {k:'max', h:'Max', n:1, v:s => s.max},
+    {k:'enr', h:'Enrolled', n:1, v:s => s.enr, f:s => `<b>${s.enr}</b>`},
+    {k:'fill', h:'Fill', n:1, v:s => s.max ? s.enr / s.max : -1, f:s => pct(s.enr, s.max)},
+    {k:'st', h:'Status', v:s => ORDER[s.st8], f:s => pill(s.st8)},
+    {k:'tags', h:'Notes', v:s => tags(s), f:tags}
+  ], rows, {k:'enr', asc:true});
+}
+
+function renderCrs(A) {
+  const G = new Map(), live = A.filter(s => s.st8 !== 'hold');
+  for (const s of live) {
+    let c = G.get(s.course);
+    if (!c) G.set(s.course, c = {course:s.course, n:0, enr:0, seats:0, make:0, might:0, risk:0, cancel:0, tba:0, groups:new Map()});
+    c.n++; c.enr += s.enr; if (s.max > 0) c.seats += s.max; c[s.st8]++; if (!s.name) c.tba++;
+    if (s.st8 !== 'make') { const gk = s.camp + '|' + s.ptrm + '|' + s.meth; (c.groups.get(gk) || c.groups.set(gk, []).get(gk)).push(s); }
+  }
+  for (const c of G.values()) {
+    c.combine = [...c.groups.values()].filter(g => g.length > 1 && g.reduce((a, s) => a + s.enr, 0) > T.make)
+      .map(g => `${g.length} ${esc(g[0].camp)}/${esc(g[0].ptrm)} sections → ${g.reduce((a, s) => a + s.enr, 0)} students`);
+  }
+  table('crsT', [
+    {k:'course', h:'Course', v:c => c.course, f:c => `<b>${esc(c.course)}</b>`},
+    {k:'n', h:'Sections', n:1, v:c => c.n},
+    {k:'enr', h:'Enrolled', n:1, v:c => c.enr},
+    {k:'seats', h:'Seats', n:1, v:c => c.seats},
+    {k:'fill', h:'Fill', n:1, v:c => c.seats ? c.enr / c.seats : 0, f:c => pct(c.enr, c.seats)},
+    {k:'avg', h:'Avg / section', n:1, v:c => c.enr / c.n, f:c => fmt(c.enr / c.n)},
+    {k:'make', h:'Makes', n:1, v:c => c.make},
+    {k:'might', h:'Might', n:1, v:c => c.might},
+    {k:'risk', h:'Danger', n:1, v:c => c.risk},
+    {k:'cancel', h:'Cancel', n:1, v:c => c.cancel},
+    {k:'tba', h:'Unstaffed', n:1, v:c => c.tba},
+    {k:'combine', h:'Could combine', v:c => c.combine.length, f:c => c.combine.join('<br>')}
+  ], [...G.values()], {k:'course', asc:true});
+}
+
+function renderMore(A) {
+  const live = A.filter(s => s.st8 !== 'hold');
+  const fill = (key, el) => {
+    const G = {}; live.filter(s => s.max > 0).forEach(s => { const g = G[s[key] || '—'] ||= {e:0, m:0, n:0}; g.e += s.enr; g.m += s.max; g.n++; });
+    $(el).innerHTML = Object.entries(G).sort((a, b) => b[1].e / b[1].m - a[1].e / a[1].m).map(([k, g]) =>
+      `<div class="hrow"><span><b>${esc(k)}</b> · ${g.n}</span><div class="meter"><i style="width:${Math.min(100, 100 * g.e / g.m)}%"></i></div><span class="n">${pct(g.e, g.m)} · ${g.e}/${g.m}</span></div>`).join('');
+  };
+  fill('camp', 'byCamp'); fill('meth', 'byMeth');
+  const base = [
+    {k:'course', h:'Section', v:s => s.course + s.sec, f:s => `<b class="nw">${esc(s.course)}-${esc(s.sec)}</b>`},
+    {k:'crn', h:'CRN', v:s => s.crn},
+    {k:'camp', h:'Campus', v:s => s.camp},
+    {k:'when', h:'Days / time', v:s => s.days + s.time, f:s => `<span class="nw">${esc(s.days)} ${esc(s.time)}</span>`},
+    {k:'enr', h:'Enrolled', n:1, v:s => s.enr},
+    {k:'max', h:'Max', n:1, v:s => s.max},
+    {k:'st', h:'Status', v:s => ORDER[s.st8], f:s => pill(s.st8)}
+  ];
+  table('tbaT', base, live.filter(s => !s.name && s.enr > 0), {k:'enr', asc:false});
+  table('fullT', [...base, {k:'name', h:'Instructor', v:s => s.name || 'TBA'}], live.filter(s => s.max > 0 && s.enr >= s.max), {k:'enr', asc:false});
+  table('lateT', [...base, {k:'start', h:'Starts', v:s => s.startD, f:s => `<span class="nw">${esc(s.start)}</span>`}, {k:'name', h:'Instructor', v:s => s.name || 'TBA'}],
+    live.filter(s => s.late && s.st8 !== 'make'), {k:'start', asc:true});
+  const adj = loads(A).filter(f => !f.ft);
+  table('adjT', [
+    {k:'name', h:'Instructor', v:f => f.name},
+    {k:'ct', h:'Contract', v:f => f.ct || '—'},
+    {k:'n', h:'Sections', n:1, v:f => f.secs.length},
+    {k:'tot', h:'Scheduled hrs', n:1, v:f => f.tot, f:f => fmt(f.tot)},
+    {k:'made', h:'Made hrs', n:1, v:f => f.made, f:f => fmt(f.made)}
+  ], adj, {k:'tot', asc:false});
+}
+
+// ---------- tabs, filters, copy ----------
+$('tabs').querySelectorAll('button').forEach(b => b.onclick = () => {
+  UI.tab = b.dataset.t;
+  $('tabs').querySelectorAll('button').forEach(x => x.setAttribute('aria-selected', x === b));
+  ['fac','sec','crs','more'].forEach(t => $('v-' + t).hidden = t !== UI.tab);
+  render();
+});
+['fSearch','sSearch'].forEach(id => $(id).addEventListener('input', render));
+['fWho','fState','sCamp','sMeth','sTBA','oHold','oDual'].forEach(id => $(id).addEventListener('change', render));
+
+document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+  // copy the visible table as tab-separated rows, which paste straight into Excel
+  const t = $(b.dataset.copy);
+  const tsv = [...t.rows].filter(r => !r.classList.contains('detail')).map(r => [...r.cells].map(c => c.innerText.replace(/\s+/g, ' ').trim()).join('\t')).join('\n');
+  try { await navigator.clipboard.writeText(tsv); toast('Copied — paste into Excel'); }
+  catch (e) { toast('Copy was blocked by the browser'); }
+});
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1800); }
+}
+</script>
+</body>
+</html>
