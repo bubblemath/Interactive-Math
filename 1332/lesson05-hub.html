@@ -207,6 +207,7 @@ table.guide th { font-size: 15px; color: var(--muted); }
 .bar div { height: 100%; background: var(--ok); width: 0; }
 @media (prefers-reduced-motion: no-preference) { .bar div { transition: width .3s; } }
 section.block { margin-top: 22px; }
+.thumbm mjx-container, .formula mjx-container { max-width: 100%; } .thumbm mjx-container > svg, .formula mjx-container > svg { max-width: 100%; height: auto; }
 </style>
 </head>
 <body>
@@ -324,13 +325,13 @@ function choices(right, wrongs, keyFn = x => String(x)) {
    a letter, or a radical) becomes a stacked fraction. */
 const MS = "", ME = "";                                 // invisible start/end markers
 const M = s => MS + String(s).replace(/[]/g, "") + ME;  // nested marks are flattened
-const plainMath = s => String(s).replace(/[]/g, "");
+const plainMath = s => String(s).replace(/[«»]/g, "").replace(/[]/g, "");
 const escHTML = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const SUPS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 const isL = c => /[A-Za-z]/.test(c || ""), isD = c => /[0-9.]/.test(c || ""), isSup = c => !!c && SUPS.includes(c);
 function closeParen(s, i) { let d = 0; for (let j = i; j < s.length; j++) { if (s[j] === "(") d++; else if (s[j] === ")" && --d === 0) return j; } return -1; }
 const TEX_CHAR = { "−": "-", "·": "\\cdot ", "÷": "\\div ", "→": "\\to ", "∞": "\\infty ", "∪": "\\cup ", "∩": "\\cap ", "≥": "\\ge ", "≤": "\\le ",
-  "≠": "\\ne ", "±": "\\pm ", "∘": "\\circ ", "⁻": "^{-}", "✓": "\\checkmark ", "{": "\\{", "}": "\\}", "%": "\\%", "#": "\\#", "&": "\\&", "$": "\\$" };
+  "≠": "\\ne ", "±": "\\pm ", "∘": "\\circ ", "⁻": "^{-}", "✓": "\\checkmark ", "~": "{\\sim}", "′": "'", "∧": "\\wedge ", "∨": "\\vee ", "↔": "\\leftrightarrow ", "≡": "\\equiv ", "⇒": "\\Rightarrow ", "{": "\\{", "}": "\\}", "%": "\\%", "#": "\\#", "&": "\\&", "$": "\\$" };
 const TEX_WORDS = { log: "\\log ", ln: "\\ln ", sin: "\\sin ", cos: "\\cos ", tan: "\\tan " };
 
 // Split plain math into atoms (things a fraction bar can sit on) and other symbols.
@@ -383,6 +384,12 @@ function mathTokens(s, small) {
       }
       a.end = k; toks.push(a); i = k; continue;
     }
+    if (c === "«" || c === "“") {                                   // «words» or “words”: upright text (curly quotes stay visible)
+      const close = c === "«" ? "»" : "”", e = s.indexOf(close, i + 1);
+      if (e > 0) { const w = s.slice(i + 1, e), shown = c === "“" ? `“${w}”` : w;
+        const pre = s[i - 1] === " " ? "\\ " : "", post = s[e + 1] === " " ? "\\ " : "";   // keep the spaces around the words (math mode drops them)
+        toks.push({ atom: false, tex: `${pre}\\text{${shown}}${post}`, html: escHTML(shown) }); i = e + 1; continue; }
+    }
     if (isL(c)) {                                                   // a letter or a word (log, ln)
       let k = i; while (isL(s[k])) k++;
       const word = s.slice(i, k);
@@ -393,7 +400,7 @@ function mathTokens(s, small) {
     if (isSup(c)) { const p = power(i); toks.push({ atom: false, tex: `^{${p.tex}}`, html: `<sup>${p.html}</sup>` }); i = p.end; continue; }
     if (c === "|") { toks.push({ atom: false, bar: true, tex: "|", html: "|" }); i++; continue; }
     if (c === "/") { toks.push({ slash: true, tex: "/", html: "/" }); i++; continue; }
-    if (c === " ") { toks.push({ space: true, tex: " ", html: " " }); i++; continue; }
+    if (c === " ") { if (s[i + 1] === " ") { while (s[i] === " ") i++; toks.push({ space: true, tex: "\\quad ", html: "&emsp;" }); continue; } toks.push({ space: true, tex: " ", html: " " }); i++; continue; }
     toks.push({ atom: false, tex: TEX_CHAR[c] || c, html: c === "→" ? '<span class="op">→</span>' : escHTML(c) }); i++;
   }
   return toks;
@@ -741,8 +748,8 @@ function setupPractice(QTYPES, SET, doneMsg) {
 // Full addresses on GitHub Pages: these work whether the hub is opened online or from a download.
 const BASE = "https://bubblemath.github.io/Interactive-Math/1332/";
 const SKILLS = [
-  {"id": "5.1", "title": "Statements & Quantifiers", "min": 10, "formula": "all, some, none", "desc": "Sort sentences into statements and non-statements; then pick a quantifier and see its equivalent form and picture.", "inside": "Statement sorter · quantifier forms", "hard": "Telling whether a sentence is a statement"},
-  {"id": "5.2", "title": "Negations", "min": 15, "formula": "not all = some … not", "desc": "Pick the true negation of a quantified statement from four choices; then see the negation pairs on one diagram.", "inside": "Negation builder · negation pairs", "hard": "Negating “all” and “some” statements"},
+  {"id": "5.1", "title": "Statements & Quantifiers", "min": 10, "formula": "“all”  “some”  “no”", "desc": "Sort sentences into statements and non-statements; then pick a quantifier and see its equivalent form and picture.", "inside": "Statement sorter · quantifier forms", "hard": "Telling whether a sentence is a statement"},
+  {"id": "5.2", "title": "Negations", "min": 15, "formula": "“not all” = “some … not”", "desc": "Pick the true negation of a quantified statement from four choices; then see the negation pairs on one diagram.", "inside": "Negation builder · negation pairs", "hard": "Negating “all” and “some” statements"},
   {"id": "5.3", "title": "Compound Statements in Symbols", "min": 15, "formula": "∧  ∨  →  ↔  ~", "desc": "Build an English sentence from p and q with any connective and see its symbols; then find the antecedent in if…then sentences.", "inside": "Sentence translator · antecedent finder", "hard": "Choosing the connective, or where the parentheses go"},
   {"id": "5.4", "title": "Symbols to English", "min": 10, "formula": "~(p ∧ q)", "desc": "Type a symbolic statement and read it in English with its commas; then move the parentheses and watch the comma move.", "inside": "Grouping reader · parentheses mover", "hard": "Reading grouped symbols back in words"}
 ];
