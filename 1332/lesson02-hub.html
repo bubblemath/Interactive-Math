@@ -207,6 +207,7 @@ table.guide th { font-size: 15px; color: var(--muted); }
 .bar div { height: 100%; background: var(--ok); width: 0; }
 @media (prefers-reduced-motion: no-preference) { .bar div { transition: width .3s; } }
 section.block { margin-top: 22px; }
+.thumbm mjx-container, .formula mjx-container { max-width: 100%; } .thumbm mjx-container > svg, .formula mjx-container > svg { max-width: 100%; height: auto; }
 </style>
 </head>
 <body>
@@ -230,7 +231,7 @@ section.block { margin-top: 22px; }
       </div>
       <div class="panel" aria-labelledby="refTitle">
         <h2 id="refTitle" style="font-size:18px;margin:0 0 4px">The big idea</h2>
-        <p class="formula"><span class="m">{a, b, c} has 2³ = 8 subsets</span></p>
+        <p class="formula"><span class="m">{a, b, c}: 2³ = 8 «subsets»</span></p>
         <div class="io">
           <div><strong>∈ for elements, ⊆ for sets</strong>a ∈ {a, b} but {a} ⊆ {a, b}. Never {3} ∈ {3, 4}.</div>
           <div><strong>⊆ is like ≤, ⊂ is like <</strong>Every set is a subset of itself, but never a proper subset of itself.</div>
@@ -324,13 +325,13 @@ function choices(right, wrongs, keyFn = x => String(x)) {
    a letter, or a radical) becomes a stacked fraction. */
 const MS = "", ME = "";                                 // invisible start/end markers
 const M = s => MS + String(s).replace(/[]/g, "") + ME;  // nested marks are flattened
-const plainMath = s => String(s).replace(/[]/g, "");
+const plainMath = s => String(s).replace(/[«»]/g, "").replace(/[]/g, "");
 const escHTML = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const SUPS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 const isL = c => /[A-Za-z]/.test(c || ""), isD = c => /[0-9.]/.test(c || ""), isSup = c => !!c && SUPS.includes(c);
 function closeParen(s, i) { let d = 0; for (let j = i; j < s.length; j++) { if (s[j] === "(") d++; else if (s[j] === ")" && --d === 0) return j; } return -1; }
 const TEX_CHAR = { "−": "-", "·": "\\cdot ", "÷": "\\div ", "→": "\\to ", "∞": "\\infty ", "∪": "\\cup ", "∩": "\\cap ", "≥": "\\ge ", "≤": "\\le ",
-  "≠": "\\ne ", "±": "\\pm ", "∘": "\\circ ", "⁻": "^{-}", "✓": "\\checkmark ", "{": "\\{", "}": "\\}", "%": "\\%", "#": "\\#", "&": "\\&", "$": "\\$" };
+  "≠": "\\ne ", "±": "\\pm ", "∘": "\\circ ", "⁻": "^{-}", "✓": "\\checkmark ", "~": "{\\sim}", "′": "'", "∧": "\\wedge ", "∨": "\\vee ", "↔": "\\leftrightarrow ", "≡": "\\equiv ", "⇒": "\\Rightarrow ", "{": "\\{", "}": "\\}", "%": "\\%", "#": "\\#", "&": "\\&", "$": "\\$" };
 const TEX_WORDS = { log: "\\log ", ln: "\\ln ", sin: "\\sin ", cos: "\\cos ", tan: "\\tan " };
 
 // Split plain math into atoms (things a fraction bar can sit on) and other symbols.
@@ -383,6 +384,12 @@ function mathTokens(s, small) {
       }
       a.end = k; toks.push(a); i = k; continue;
     }
+    if (c === "«" || c === "“") {                                   // «words» or “words”: upright text (curly quotes stay visible)
+      const close = c === "«" ? "»" : "”", e = s.indexOf(close, i + 1);
+      if (e > 0) { const w = s.slice(i + 1, e), shown = c === "“" ? `“${w}”` : w;
+        const pre = s[i - 1] === " " ? "\\ " : "", post = s[e + 1] === " " ? "\\ " : "";   // keep the spaces around the words (math mode drops them)
+        toks.push({ atom: false, tex: `${pre}\\text{${shown}}${post}`, html: escHTML(shown) }); i = e + 1; continue; }
+    }
     if (isL(c)) {                                                   // a letter or a word (log, ln)
       let k = i; while (isL(s[k])) k++;
       const word = s.slice(i, k);
@@ -393,7 +400,7 @@ function mathTokens(s, small) {
     if (isSup(c)) { const p = power(i); toks.push({ atom: false, tex: `^{${p.tex}}`, html: `<sup>${p.html}</sup>` }); i = p.end; continue; }
     if (c === "|") { toks.push({ atom: false, bar: true, tex: "|", html: "|" }); i++; continue; }
     if (c === "/") { toks.push({ slash: true, tex: "/", html: "/" }); i++; continue; }
-    if (c === " ") { toks.push({ space: true, tex: " ", html: " " }); i++; continue; }
+    if (c === " ") { if (s[i + 1] === " ") { while (s[i] === " ") i++; toks.push({ space: true, tex: "\\quad ", html: "&emsp;" }); continue; } toks.push({ space: true, tex: " ", html: " " }); i++; continue; }
     toks.push({ atom: false, tex: TEX_CHAR[c] || c, html: c === "→" ? '<span class="op">→</span>' : escHTML(c) }); i++;
   }
   return toks;
@@ -741,10 +748,10 @@ function setupPractice(QTYPES, SET, doneMsg) {
 // Full addresses on GitHub Pages: these work whether the hub is opened online or from a download.
 const BASE = "https://bubblemath.github.io/Interactive-Math/1332/";
 const SKILLS = [
-  {"id": "2.1", "title": "Describing Sets", "min": 12, "formula": "{x | x ∈ ℕ and x < 5}", "desc": "See one set three ways, hide one and recall it, and build rosters from natural-number rules.", "inside": "Set translator · natural-number rule builder", "hard": "Roster form vs. set-builder notation"},
+  {"id": "2.1", "title": "Describing Sets", "min": 12, "formula": "{x | x ∈ ℕ «and» x < 5}", "desc": "See one set three ways, hide one and recall it, and build rosters from natural-number rules.", "inside": "Set translator · natural-number rule builder", "hard": "Roster form vs. set-builder notation"},
   {"id": "2.2", "title": "Membership & Cardinality", "min": 8, "formula": "n({a, b, c}) = 3", "desc": "Count distinct elements as repeats drop out, and test whether something belongs to a set.", "inside": "Element counter · membership checker", "hard": "Using ∈ and ∉, or counting elements"},
   {"id": "2.3", "title": "Finite, Infinite & Equal Sets", "min": 8, "formula": "{1, 2, 3} = {3, 2, 1}", "desc": "Match two sets element by element to decide equal or equivalent, then sort sets as finite or infinite.", "inside": "Equal-or-equivalent matcher · finite-or-infinite sorter", "hard": "Equal vs. equivalent sets, or the empty set"},
-  {"id": "2.4", "title": "Subsets & Proper Subsets", "min": 14, "formula": "2ⁿ subsets", "desc": "Check two sets element by element for ⊆ and ⊂, then list every subset and watch the count double.", "inside": "Subset checker · subset lister", "hard": "⊆ vs. ⊂, or counting subsets"}
+  {"id": "2.4", "title": "Subsets & Proper Subsets", "min": 14, "formula": "2ⁿ «subsets»", "desc": "Check two sets element by element for ⊆ and ⊂, then list every subset and watch the count double.", "inside": "Subset checker · subset lister", "hard": "⊆ vs. ⊂, or counting subsets"}
 ];
 const file = id => `${BASE}lesson02-skill${id.replace(".", "-")}.html`;
 $("ladderLink").href = $("ladderLink2").href = BASE + "lesson02-ladder.html";
