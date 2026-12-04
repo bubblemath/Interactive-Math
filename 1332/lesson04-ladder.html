@@ -217,6 +217,7 @@ table.report th, table.report td { border-bottom: 1px solid var(--line); padding
 .dots span { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); }
 .dots span.ok { background: var(--ok); border-color: var(--ok); } .dots span.miss { background: var(--bad); border-color: var(--bad); } .dots span.cur { border-color: var(--accent); }
 
+.thumbm mjx-container, .formula mjx-container { max-width: 100%; } .thumbm mjx-container > svg, .formula mjx-container > svg { max-width: 100%; height: auto; }
 </style>
 </head>
 <body>
@@ -292,7 +293,7 @@ function choices(right, wrongs, keyFn = x => String(x)) {
    a letter, or a radical) becomes a stacked fraction. */
 const MS = "", ME = "";                                 // invisible start/end markers
 const M = s => MS + String(s).replace(/[]/g, "") + ME;  // nested marks are flattened
-const plainMath = s => String(s).replace(/[]/g, "");
+const plainMath = s => String(s).replace(/[«»]/g, "").replace(/[]/g, "");
 const escHTML = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const SUPS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 const SUPL = { "ˣ": "x", "ʸ": "y", "ᵗ": "t", "ⁿ": "n", "ᵏ": "k" };           // letter exponents: 2ˣ, eᵏᵗ
@@ -302,7 +303,7 @@ const isL = c => /[A-Za-zα-ωΑ-Ω]/.test(c || "")      /* Greek letters count:
 const isSub = c => !!c && SUBS.includes(c);
 function closeParen(s, i) { let d = 0; for (let j = i; j < s.length; j++) { if (s[j] === "(") d++; else if (s[j] === ")" && --d === 0) return j; } return -1; }
 const TEX_CHAR = { "°": "^{\\circ}", "−": "-", "·": "\\cdot ", "÷": "\\div ", "→": "\\to ", "∞": "\\infty ", "∪": "\\cup ", "∩": "\\cap ", "≥": "\\ge ", "≤": "\\le ",
-  "≠": "\\ne ", "±": "\\pm ", "∘": "\\circ ", "⁻": "^{-}", "⁺": "^{+}", "✓": "\\checkmark ", "{": "\\{", "}": "\\}", "%": "\\%", "#": "\\#", "&": "\\&", "$": "\\$" };
+  "≠": "\\ne ", "±": "\\pm ", "∘": "\\circ ", "⁻": "^{-}", "⁺": "^{+}", "✓": "\\checkmark ", "~": "{\\sim}", "′": "'", "∧": "\\wedge ", "∨": "\\vee ", "↔": "\\leftrightarrow ", "≡": "\\equiv ", "⇒": "\\Rightarrow ", "{": "\\{", "}": "\\}", "%": "\\%", "#": "\\#", "&": "\\&", "$": "\\$" };
 const TEX_WORDS = { log: "\\log ", ln: "\\ln ", sin: "\\sin ", cos: "\\cos ", tan: "\\tan ", sec: "\\sec ", csc: "\\csc ", cot: "\\cot " };
 
 // Split plain math into atoms (things a fraction bar can sit on) and other symbols.
@@ -366,6 +367,12 @@ function mathTokens(s, small) {
       }
       a.end = k; a.glue = s[k] === "√" || s[k] === "∛"; toks.push(a); i = k; continue;
     }
+    if (c === "«" || c === "“") {                                   // «words» or “words”: upright text (curly quotes stay visible)
+      const close = c === "«" ? "»" : "”", e = s.indexOf(close, i + 1);
+      if (e > 0) { const w = s.slice(i + 1, e), shown = c === "“" ? `“${w}”` : w;
+        const pre = s[i - 1] === " " ? "\\ " : "", post = s[e + 1] === " " ? "\\ " : "";   // keep the spaces around the words (math mode drops them)
+        toks.push({ atom: false, tex: `${pre}\\text{${shown}}${post}`, html: escHTML(shown) }); i = e + 1; continue; }
+    }
     if (isL(c)) {                                                   // a letter or a word (log, ln)
       let k = i; while (isL(s[k])) k++;
       const word = s.slice(i, k);
@@ -379,7 +386,7 @@ function mathTokens(s, small) {
     if (isSup(c)) { const p = power(i); toks.push({ atom: false, tex: `^{${p.tex}}`, html: `<sup>${p.html}</sup>` }); i = p.end; continue; }
     if (c === "|") { toks.push({ atom: false, bar: true, tex: "|", html: "|" }); i++; continue; }
     if (c === "/") { toks.push({ slash: true, tex: "/", html: "/" }); i++; continue; }
-    if (c === " ") { toks.push({ space: true, tex: " ", html: " " }); i++; continue; }
+    if (c === " ") { if (s[i + 1] === " ") { while (s[i] === " ") i++; toks.push({ space: true, tex: "\\quad ", html: "&emsp;" }); continue; } toks.push({ space: true, tex: " ", html: " " }); i++; continue; }
     toks.push({ atom: false, tex: TEX_CHAR[c] || c, html: c === "→" ? '<span class="op">→</span>' : escHTML(c) }); i++;
   }
   return toks;
