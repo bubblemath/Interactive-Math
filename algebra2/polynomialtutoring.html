@@ -92,6 +92,9 @@ table.t{border-collapse:collapse;width:100%;font-size:16px}
 .steps li{counter-increment:s;position:relative;padding:10px 0 10px 40px;border-top:1px solid var(--line)}
 .steps li::before{content:counter(s);position:absolute;left:0;top:10px;width:28px;height:28px;border-radius:50%;background:var(--curve-s);color:var(--curve);font:700 14px/28px var(--disp);text-align:center}
 .steps li[hidden]{display:none}
+.gph[hidden],.gph-ph[hidden]{display:none}
+.gph-ph{height:330px;display:grid;place-items:center;text-align:center;padding:20px;border:2px dashed var(--line);border-radius:12px;color:var(--muted);font-size:16px}
+@media(max-width:860px){.gph-ph{height:auto;min-height:90px}}
 .ex{margin-bottom:20px}
 .ex .prompt{font-size:18px;margin:8px 0 0}
 .flash{min-height:250px;display:grid;place-items:center;text-align:center;cursor:pointer;border:2px dashed var(--line);border-radius:var(--r);padding:24px;background:var(--bg);width:100%;color:var(--ink);font:inherit}
@@ -585,7 +588,7 @@ const EX=[
  `<b>Move key points</b> with ${m('(x, y) -> (x - 3, -2y - 1)')}: ${m('(-1, -1) -> (-4, 1)')}, ${m('(0, 0) -> (-3, -1)')}, ${m('(1, 1) -> (-2, -3)')}.`.replace(/-&gt;/g,'→').replace(/−&gt;/g,'→'),
  `<b>Graph.</b> Plot the three points and draw a steep curve that falls from left to right, flattening at the center.`],
  g:{xr:[-7,4],yr:[-8,8],fns:[{f:x=>x**3,c:'--ghost',w:2,dash:1},{f:x=>-2*(x+3)**3-1}],pts:[{x:-4,y:1,c:'--teal',l:'(−4, 1)'},{x:-3,y:-1,l:'(−3, −1)'},{x:-2,y:-3,c:'--teal',l:'(−2, −3)'}]}},
-{t:'cubic',h:'Write the equation from a graph',p:`The graph shows a transformed cubic with center ${m('(2, 1)')} that passes through ${m('(4, 5)')}. Write its equation.`,s:[
+{t:'cubic',given:1,h:'Write the equation from a graph',p:`The graph shows a transformed cubic with center ${m('(2, 1)')} that passes through ${m('(4, 5)')}. Write its equation.`,s:[
  `<b>Center gives h and k.</b> ${m('h = 2')}, ${m('k = 1')}, so ${m('g(x) = a(x - 2)^3 + 1')}.`,
  `<b>Plug in another point.</b> ${m('5 = a(4 - 2)^3 + 1')}.`,
  `<b>Solve for a.</b> ${m('5 = 8a + 1')}, so ${m('8a = 4')} and ${m('a = 1/2')}.`,
@@ -599,17 +602,22 @@ function exRender(){
     <div class="thead"><span class="pill${TP[e.t]}">${TN[e.t]}</span><h3 style="margin:0">${e.h}</h3></div>
     <p class="prompt">${e.p}</p>
     <div class="two"><div><ol class="steps">${e.s.map((s,j)=>`<li ${j?'hidden':''}>${s}</li>`).join('')}</ol>
-      <div class="ctl"><button class="btn pri" data-a="next">Next step</button><button class="btn" data-a="all">Show all</button><button class="btn" data-a="reset">Start over</button></div></div>
-      <div><div class="fig" id="exg${i}"><svg></svg></div></div></div></div>`:'').join('');
+      <div class="ctl"><button class="btn pri" data-a="next">Next step</button><button class="btn" data-a="all">Show all</button><button class="btn" data-a="graph">${e.given?'Hide graph':'Show graph'}</button><button class="btn" data-a="reset">Start over</button></div></div>
+      <div><div class="gph" ${e.given?'':'hidden'}><div class="fig" id="exg${i}"><svg></svg></div></div><div class="gph-ph" ${e.given?'hidden':''}>The graph appears after the last step.<br>Sketch it yourself first, or press <b>Show graph</b>.</div></div></div></div>`:'').join('');
   EX.forEach((e,i)=>{const el=$('#exg'+i);if(el)plot(el,{...e.g,yr:e.g.yr})});
   $$('.ex').forEach(c=>{c.querySelectorAll('.steps li').forEach((li,j)=>{li.hidden=j>0});exBtns(c)});
+}
+function setG(c,on){c.querySelector('.gph').hidden=!on;c.querySelector('.gph-ph').hidden=on;c.querySelector('[data-a=graph]').textContent=on?'Hide graph':'Show graph';
 }
 function exBtns(c){const lis=[...c.querySelectorAll('.steps li')],shown=lis.filter(l=>!l.hidden).length;
   c.querySelector('[data-a=next]').disabled=shown===lis.length;c.querySelector('[data-a=all]').disabled=shown===lis.length}
 $('#exList').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;const c=b.closest('.ex'),lis=[...c.querySelectorAll('.steps li')];
+  const given=!!EX[+c.dataset.i].given;
+  if(b.dataset.a==='graph'){setG(c,c.querySelector('.gph').hidden);return}
   if(b.dataset.a==='next'){const n=lis.find(l=>l.hidden);if(n)n.hidden=false}
   else if(b.dataset.a==='all')lis.forEach(l=>l.hidden=false);
-  else lis.forEach((l,j)=>l.hidden=j>0);
+  else{lis.forEach((l,j)=>l.hidden=j>0);setG(c,given)}
+  if(lis.every(l=>!l.hidden))setG(c,true);
   exBtns(c)});
 $('#exFilter').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;exF=b.dataset.f;$$('#exFilter button').forEach(x=>x.setAttribute('aria-pressed',x===b));exRender()});
 exRender();
