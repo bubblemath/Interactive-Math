@@ -26,6 +26,7 @@ a{color:var(--sin)}
 .btn{min-height:44px;padding:0 16px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 15px Lexend,system-ui,sans-serif;cursor:pointer}
 .btn:hover{border-color:var(--mute)}.btn.pri{background:var(--sin);border-color:var(--sin);color:#fff}
 :focus-visible{outline:3px solid var(--sin);outline-offset:2px}
+[hidden]{display:none!important}.btn:disabled{opacity:.45;cursor:not-allowed}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -322,8 +323,8 @@ function parse(src){
 const near=(a,b)=>Math.abs(a-b)<1e-4;
 
 /* ---------- saved progress ---------- */
-const KEY='trigFinalReview_v1';let st={done:{},inp:{}};
-try{const t=JSON.parse(localStorage.getItem(KEY));if(t&&t.done)st={done:t.done,inp:t.inp||{}}}catch(_){}
+const KEY='trigFinalReview_v1';let st={done:{},inp:{},tried:{}};
+try{const t=JSON.parse(localStorage.getItem(KEY));if(t&&t.done)st={done:t.done,inp:t.inp||{},tried:t.tried||{}}}catch(_){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(_){}};
 function markDone(id){st.done[id]=true;save();const c=$('p'+id);if(c){c.classList.add('done');c.querySelector('.st').textContent='✓ Done'}prog()}
 function prog(){const n=Object.keys(st.done).length;$('barfill').style.width=(n/21*100)+'%';$('pct').textContent=`${n} of 21 done`;document.querySelector('.bar').setAttribute('aria-valuenow',n)}
@@ -388,10 +389,11 @@ const S3={
  steps:[['Replace x with −x.',R`f(-x)=\sin(-x)\cos(-x)`],['Sine is odd, cosine is even.',R`=(-\sin x)(\cos x)=-\sin x\cos x`],['Compare with f(x).',R`f(-x)=-f(x)\ \Rightarrow\ f\text{ is odd}`]]}};
 
 /* ---------- helpers for cards ---------- */
-const stepList=(id,a)=>`<ol class="steps" id="s${id}" hidden>${a.map(s=>`<li><span class="sw">${esc(s[0])}</span>${m(s[1],1)}</li>`).join('')}</ol>`;
+const stepList=(id,a)=>`<ol class="steps" id="s${id}" hidden>${a.map(s=>`<li hidden><span class="sw">${esc(s[0])}</span>${m(s[1],1)}</li>`).join('')}</ol>`;
 const head=(id,prob)=>`<header class="ch"><span class="tag">${id}</span><div class="prob">${prob}</div><span class="st"></span></header>`;
 const foot=les=>`<footer class="cf">Review: ${les.map(lk).join('')}</footer>`;
-const tools=id=>`<div class="row"><button class="btn" data-act="hint" data-id="${id}">Hint</button><button class="btn" data-act="sol" data-id="${id}">Show solution</button></div>`;
+const tools=(id,hint=true)=>`<div class="row">${hint?`<button class="btn" data-act="hint" data-id="${id}">Hint</button>`:''}<button class="btn" data-act="step" data-id="${id}">Next step</button><button class="btn" data-act="sol" data-id="${id}" disabled title="Check an answer first">Show full solution</button></div><p class="cap" style="text-align:left" id="lock${id}">Stuck? Reveal one step at a time. The full solution unlocks after you check an answer.</p>`;
+function unlock(id){if(!st.tried[id]){st.tried[id]=true;save()}const b=document.querySelector(`[data-act=sol][data-id="${id}"]`);if(b){b.disabled=false;b.title=''}const n=$('lock'+id);if(n)n.hidden=true}
 const val=id=>esc(st.inp[id]||'');
 
 function mini(id,pts){let g=`<line x1="12" y1="115" x2="218" y2="115" class="ax"/><line x1="115" y1="12" x2="115" y2="218" class="ax"/><circle cx="115" cy="115" r="85" class="uc-c"/>`;
@@ -441,21 +443,22 @@ function renderReview(){
   <p class="fb" id="fb3b" aria-live="polite"></p>${tools('3b')}<p class="hint" id="h3b" hidden>${esc(S3['3b'].hint)}</p>${stepList('3b',S3['3b'].steps)}${foot(S3['3b'].les)}</article>`+
  `<article class="card" id="p3c">${head('3c',`Factor: ${m(R`\cos^2x\,\tan x-2\cos x\,\tan x-3\tan x`)}`)}
   <p class="q">Which is the complete factorization?</p><div class="opts">${S3['3c'].o.map((o,i)=>`<button class="opt" data-act="mc" data-id="3c" data-i="${i}">${m(o)}</button>`).join('')}</div>
-  <p class="fb" id="fb3c" aria-live="polite"></p><div class="row"><button class="btn" data-act="sol" data-id="3c">Show solution</button></div>${stepList('3c',S3['3c'].steps)}${foot(S3['3c'].les)}</article>`+
+  <p class="fb" id="fb3c" aria-live="polite"></p>${tools('3c',false)}${stepList('3c',S3['3c'].steps)}${foot(S3['3c'].les)}</article>`+
  `<article class="card" id="p3d">${head('3d',`Is ${m(R`f(x)=\sin(x)\cos(x)`)} even, odd, or neither?`)}
   <div class="cbody wide"><div><div class="row">${S3['3d'].o.map((o,i)=>`<button class="opt" style="flex:1" data-act="mc" data-id="3d" data-i="${i}">${o}</button>`).join('')}</div>
-  <p class="fb" id="fb3d" aria-live="polite"></p><div class="row"><button class="btn" data-act="sol" data-id="3d">Show solution</button></div>${stepList('3d',S3['3d'].steps)}</div>
+  <p class="fb" id="fb3d" aria-live="polite"></p>${tools('3d',false)}${stepList('3d',S3['3d'].steps)}</div>
   <div><div class="fig gfig"><svg id="g3d" aria-label="Graph of f"></svg></div><p class="cap"><span class="key"></span>f(x)<span class="key r"></span>−f(−x) (matches when f is odd)</p></div></div>${foot(S3['3d'].les)}</article>`;
  plot($('g3d'),[{f:x=>sin(x)*cos(x),c:'pl'},{f:x=>-(sin(-x)*cos(-x)),c:'pr'}],{x0:-2*PI,x1:2*PI,y0:-1.5,y1:1.5});
 
  typeset($('v-review'));
- document.querySelectorAll('#v-review .card').forEach(c=>{const id=c.id.slice(1);if(st.done[id]){c.classList.add('done');c.querySelector('.st').textContent='✓ Done'}});
+ document.querySelectorAll('#v-review .card').forEach(c=>{const id=c.id.slice(1);if(st.tried[id]||st.done[id])unlock(id);if(st.done[id]){c.classList.add('done');c.querySelector('.st').textContent='✓ Done'}});
  prog()}
 
 function fb(id,ok,msg){const e=$('fb'+id);e.className='fb '+(ok?'ok':'bad');e.textContent=msg}
 
 function chk1(id){const p=SOLVE.find(s=>s.id===id),raw=$('in'+id).value;st.inp[id]=raw;save();
  const parts=raw.split(/[,;]+/).map(s=>s.trim()).filter(Boolean);if(!parts.length){fb(id,false,'Type at least one solution.');return}
+ unlock(id);
  const bad=[],out=[],unread=[],good=new Set(),pts=[];
  parts.forEach(t=>{let v;try{v=parse(t)}catch(_){unread.push(t);return}
   if(v<-1e-9||v>=2*PI-1e-9){out.push(t);return}
@@ -474,8 +477,13 @@ document.addEventListener('click',e=>{
  const go=e.target.closest('[data-go]');if(go){$(go.dataset.go).scrollIntoView({behavior:'smooth'});return}
  const b=e.target.closest('[data-act]');if(!b)return;const id=b.dataset.id,a=b.dataset.act;
  if(a==='hint'){const h=$('h'+id);h.hidden=!h.hidden}
- else if(a==='sol'){const s=$('s'+id);s.hidden=!s.hidden;b.textContent=s.hidden?'Show solution':'Hide solution';
-  const p=SOLVE.find(q=>q.id===id);if(p)mini(id,(s.hidden?[]:p.ans.map(v=>({a:v*PI,c:'ans'}))).concat(last[id]||[]))}
+ else if(a==='step'){const s=$('s'+id),lis=[...s.children],nx=lis.find(l=>l.hidden);s.hidden=false;if(nx)nx.hidden=false;
+  const k=lis.filter(l=>!l.hidden).length;b.textContent=k<lis.length?`Next step (${k} of ${lis.length} shown)`:'All steps shown';b.disabled=k>=lis.length;
+  if(k>=lis.length)keyRings(id,true)}
+ else if(a==='sol'){const s=$('s'+id),show=s.hidden||[...s.children].some(l=>l.hidden);
+  [...s.children].forEach(l=>l.hidden=false);s.hidden=!show;b.textContent=show?'Hide solution':'Show full solution';
+  const nb=b.parentElement.querySelector('[data-act=step]');if(nb){nb.disabled=show;nb.textContent=show?'All steps shown':'Next step'}
+  if(!show)[...s.children].forEach(l=>l.hidden=true);keyRings(id,show)}
  else if(a==='chk1')chk1(id);
  else if(a==='fm'){const p=IDS.find(q=>q.id===id),i=+b.dataset.i,ok=i===p.fm.c;
   b.classList.add(ok?'right':'wrong');fb(id,ok,p.fm.w[i]);if(ok){ids[id].fm=true;doneId(id)}}
@@ -483,17 +491,18 @@ document.addEventListener('click',e=>{
   const ol=$('s'+id);ol.innerHTML=p.steps.slice(0,s.n).map(t=>`<li>${m(t[0],1)}<span class="why">${esc(t[1])}</span></li>`).join('');typeset(ol);
   if(s.n>=p.steps.length){b.parentElement.querySelector('[data-act=next]').textContent='Proof complete ✓';doneId(id)}}
  else if(a==='chk3a'){const raw=$('in3a').value;st.inp['3a']=raw;save();let v;try{v=parse(raw)}catch(_){fb('3a',false,'Couldn’t read that. Try a form like (3sqrt(119)-20)/60.');return}
-  if(near(v,(3*Math.sqrt(119)-20)/60)){fb('3a',true,'✓ Correct: (3√119 − 20)/60 ≈ 0.2121');markDone('3a')}
+  unlock('3a');if(near(v,(3*Math.sqrt(119)-20)/60)){fb('3a',true,'✓ Correct: (3√119 − 20)/60 ≈ 0.2121');markDone('3a')}
   else if(near(v,(3*Math.sqrt(119)+20)/60))fb('3a',false,'Close. Check the sign of cos α: α is in Quadrant II.');
   else fb('3a',false,'Not quite. Find cos α and cos β first, watching their signs.')}
- else if(a==='chk3b'){let n=0;S3['3b'].ans.forEach(([k,ans])=>{const inp=$('in3b'+k);st.inp['3b'+k]=inp.value;let ok=false;try{ok=near(parse(inp.value),ans)}catch(_){}inp.className=ok?'ok':'bad';if(ok)n++});save();
+ else if(a==='chk3b'){let n=0;S3['3b'].ans.forEach(([k,ans])=>{const inp=$('in3b'+k);st.inp['3b'+k]=inp.value;let ok=false;try{ok=near(parse(inp.value),ans)}catch(_){}inp.className=ok?'ok':'bad';if(ok)n++});save();unlock('3b');
   if(n===6){fb('3b',true,'✓ All six are correct.');markDone('3b')}else fb('3b',false,`${n} of 6 correct. Red boxes need another look. Check each sign against the quadrant of θ.`)}
- else if(a==='mc'){const p=S3[id],i=+b.dataset.i,ok=i===p.c;b.classList.add(ok?'right':'wrong');fb(id,ok,p.w[i]);if(ok)markDone(id)}
+ else if(a==='mc'){const p=S3[id],i=+b.dataset.i,ok=i===p.c;b.classList.add(ok?'right':'wrong');fb(id,ok,p.w[i]);unlock(id);if(ok)markDone(id)}
 });
+function keyRings(id,on){const p=SOLVE.find(q=>q.id===id);if(p)mini(id,(on?p.ans.map(v=>({a:v*PI,c:'ans'})):[]).concat(last[id]||[]))}
 function doneId(id){const s=ids[id],p=IDS.find(q=>q.id===id);if(s.fm&&s.n>=p.steps.length)markDone(id)}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('#v-review input')){const c=e.target.closest('.card');const btn=c&&c.querySelector('.btn.pri');if(btn)btn.click()}});
 
-$('reset').addEventListener('click',()=>{st={done:{},inp:{}};save();renderReview()});
+$('reset').addEventListener('click',()=>{st={done:{},inp:{},tried:{}};save();renderReview()});
 
 /* ---------- tabs via #summary / #review ---------- */
 function route(){const v=location.hash==='#review'?'review':'summary';$('v-summary').hidden=v!=='summary';$('v-review').hidden=v!=='review';
