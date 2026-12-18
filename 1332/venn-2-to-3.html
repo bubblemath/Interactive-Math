@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From two sets to three</title>
+<meta name="claude:search" content="An interactive Venn diagram explorer for a contemporary math course. Switch between a two-set and a three-set diagram, watch set C split each two-set region in two, change the number of people in each region, and see the cardinality of any set built as a sum of region counts. Includes practice for shading regions and for filling a three-set diagram from survey totals, center out.">
+<style>
+:root { color-scheme: light dark;
+  --bg: light-dark(#f7f8fa, #14171b); --panel: light-dark(#ffffff, #1d2127); --ink: light-dark(#1b1f24, #e9ecf0);
+  --muted: light-dark(#555d68, #a7b0bb); --line: light-dark(#d5dae1, #343a43); --accent: light-dark(#1f4e79, #7db3e8);
+  --accent-ink: light-dark(#ffffff, #0d1a26); --accent-soft: light-dark(#e6eef7, #1f2e3d); --sel: light-dark(#f0b400, #d9a400);
+  --ok: light-dark(#1d6b35, #7fd49a); --ok-soft: light-dark(#e4f3e8, #1c3324); --bad: light-dark(#9b1c1c, #ff9a9a); --bad-soft: light-dark(#fbe9e9, #3a1f1f);
+  --t1: #4f8fd1; --t2: #8a63c9; --t3: #e07b3c; --t4: #8f99a6; }
+:root[data-theme=light] { color-scheme: light } :root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; overflow-x: clip }
+button, input { font: inherit; color: inherit }
+:focus-visible { outline: 3px solid var(--sel); outline-offset: 2px }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } }
+</style>
+</head>
+<body>
+
+<style>
+.wrap { max-width: 1240px; margin: 0 auto; padding: 16px }
+.crumb { font-size: 15px; color: var(--muted) }
+h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.1; margin: 4px 0 6px }
+.lead { max-width: 70ch; margin: 0 0 14px }
+[role=tablist] { display: flex; gap: 4px; border-bottom: 2px solid var(--line); margin-bottom: 16px; overflow-x: auto }
+[role=tab] { background: none; border: 0; border-bottom: 4px solid transparent; padding: 10px 16px; font-weight: 600; color: var(--muted); cursor: pointer; margin-bottom: -2px; white-space: nowrap; min-height: 44px }
+[role=tab][aria-selected=true] { color: var(--ink); border-bottom-color: var(--accent) }
+</style>
+<div class="wrap">
+  <div class="crumb">Math 1332 Contemporary Mathematics · Unit 1: Sets · Lessons 3–4</div>
+  <h1>From two sets to three</h1>
+  <p class="lead">Adding a third set doesn't throw away the two-set diagram: circle C cuts each of its 4 regions into 2 pieces, so the 4 regions become 8 and no one is lost. Every n( ) is just a sum of region counts.</p>
+  <div role="tablist" aria-label="Activity sections">
+    <button role="tab" id="t-explore" aria-controls="p-explore" aria-selected="true">Explore</button>
+    <button role="tab" id="t-shade" aria-controls="p-shade" aria-selected="false" tabindex="-1">Shade it</button>
+    <button role="tab" id="t-fill" aria-controls="p-fill" aria-selected="false" tabindex="-1">Fill from totals</button>
+  </div>
+
+<style>
+.stage { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start }
+@media (max-width: 860px) { .stage { grid-template-columns: minmax(0, 1fr) } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px }
+.seg { display: inline-flex; border: 2px solid var(--accent); border-radius: 10px; overflow: hidden }
+.seg button { border: 0; background: transparent; color: var(--accent); padding: 8px 16px; font-weight: 700; cursor: pointer; min-height: 44px }
+.seg button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink) }
+.bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 10px }
+.bar label { display: flex; gap: 6px; align-items: center; cursor: pointer }
+.bar input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent) }
+svg.venn { width: 100%; height: auto; display: block; touch-action: manipulation; cursor: pointer }
+.venn .u { fill: none; stroke: var(--ink); stroke-width: 2 }
+.venn .ring { fill: none; stroke: var(--ink); stroke-width: 2.5 }
+.venn #ringC { transition: opacity .6s, transform .6s }
+.venn.two #ringC { opacity: 0; transform: translateY(90px) }
+.venn .reg { fill: transparent; transition: fill .25s }
+.venn .reg.hl { fill: var(--sel); fill-opacity: .55 }
+.venn .reg.pick { fill: var(--accent); fill-opacity: .35 }
+.venn .num { font-size: 15px; fill: var(--muted); text-anchor: middle; pointer-events: none }
+.venn .cnt { font-size: 26px; font-weight: 700; fill: var(--ink); text-anchor: middle; pointer-events: none }
+.venn .lab { font-size: 24px; font-weight: 700; fill: var(--ink); pointer-events: none }
+.venn .lab.c { transition: opacity .6s }
+.venn.two .lab.c { opacity: 0 }
+.info { min-height: 3.2em; color: var(--muted); font-size: 16px; margin-top: 6px }
+</style>
+  <section id="p-explore" role="tabpanel" aria-labelledby="t-explore">
+    <div class="stage">
+      <div class="card">
+        <div class="bar">
+          <div class="seg" role="group" aria-label="Number of sets">
+            <button id="m2" aria-pressed="false">2 sets</button><button id="m3" aria-pressed="true">3 sets</button>
+          </div>
+          <label><input type="checkbox" id="tint" checked> Color by the 2-set region</label>
+        </div>
+        <svg id="venn" class="venn" viewBox="0 0 600 500" role="img" aria-labelledby="vennT"><title id="vennT">Venn diagram</title></svg>
+        <p class="info" id="info" aria-live="polite">Tap a region to see who is in it.</p>
+      </div>
+      <div class="card">
+        <h2 style="font-size:20px;margin:0 0 4px">People in each region</h2>
+        <p class="muted" id="countsNote" style="margin:0 0 8px;color:var(--muted);font-size:15px"></p>
+        <div id="counts"></div>
+      </div>
+    </div>
+
+<style>
+.counts { width: 100%; border-collapse: collapse; font-size: 16px }
+.counts td, .counts th { border-bottom: 1px solid var(--line); padding: 6px; text-align: start; vertical-align: middle }
+.counts .n { text-align: center; font-weight: 700; width: 3.2em }
+.counts .grp td { background: var(--accent-soft); font-weight: 600 }
+.counts .piece td:first-child { padding-inline-start: 22px }
+.step { display: inline-flex; gap: 4px }
+.step button { width: 40px; height: 40px; border-radius: 8px; border: 2px solid var(--accent); background: var(--panel); color: var(--accent); font-weight: 700; cursor: pointer }
+.sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-inline-end: 6px }
+.split { display: flex; align-items: center; gap: 8px; font-weight: 400; font-size: 15px }
+.split input { flex: 1; accent-color: var(--accent); min-height: 32px }
+.exprs { margin-top: 16px }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px }
+.chips button { border: 2px solid var(--line); background: var(--panel); border-radius: 999px; padding: 6px 14px; cursor: pointer; min-height: 44px; font-weight: 600 }
+.chips button[aria-pressed=true] { border-color: var(--sel); background: color-mix(in srgb, var(--sel) 22%, var(--panel)) }
+.formula { font-size: clamp(18px, 2.4vw, 24px); font-weight: 700; margin: 4px 0; overflow-wrap: anywhere }
+.formula.second { font-size: 17px; font-weight: 600; color: var(--muted) }
+.note { font-size: 16px; color: var(--muted); margin: 4px 0 }
+</style>
+    <div class="card exprs">
+      <h2 style="font-size:20px;margin:0">Cardinality: n( ) is a sum of regions</h2>
+      <div class="chips" id="chips" role="group" aria-label="Choose a set"></div>
+      <div id="formula" aria-live="polite"><p class="note">Choose a set above. Its regions light up and its count is built from them.</p></div>
+    </div>
+  </section>
+
+<style>
+.prompt { font-size: clamp(20px, 2.6vw, 26px); font-weight: 700; margin: 6px 0 }
+.btn { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; min-height: 44px; font-weight: 600 }
+.btn.ghost { background: transparent; color: var(--accent); border: 2px solid var(--accent) }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+.msg { border-radius: 8px; padding: 8px 12px; margin-top: 10px }
+.msg.good { background: var(--ok-soft) } .msg.bad { background: var(--bad-soft) }
+.ans { width: 6em; font-size: 18px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); text-align: center }
+</style>
+  <section id="p-shade" role="tabpanel" aria-labelledby="t-shade" hidden>
+    <div class="stage">
+      <div class="card">
+        <div class="bar"><div class="seg" role="group" aria-label="Number of sets"><button id="s2" aria-pressed="false">2 sets</button><button id="s3" aria-pressed="true">3 sets</button></div></div>
+        <svg id="vennS" class="venn" viewBox="0 0 600 500" role="img" aria-labelledby="vennST"><title id="vennST">Venn diagram for shading</title></svg>
+      </div>
+      <div class="card">
+        <p class="note">Tap every region that belongs to this set, then check.</p>
+        <p class="prompt" id="sPrompt"></p>
+        <div class="row"><button class="btn" id="sCheck">Check my shading</button><button class="btn ghost" id="sNew">New set</button><button class="btn ghost" id="sClear">Clear</button></div>
+        <div id="sMsg" class="msg" hidden aria-live="polite"></div>
+        <div id="sCount" hidden>
+          <p style="margin:14px 0 6px">Now use the counts on the diagram. How many people are in this set?</p>
+          <div class="row"><input class="ans" id="sAns" inputmode="numeric" aria-label="Number of people in the set"><button class="btn" id="sAnsCheck">Check</button></div>
+          <div id="sAnsMsg" class="msg" hidden aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+<style>
+.fill { width: 100%; border-collapse: collapse; font-size: 16px }
+.fill td, .fill th { border-bottom: 1px solid var(--line); padding: 6px; text-align: start }
+.fill input { width: 5em; text-align: center; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-size: 16px }
+.given { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0 12px }
+.given div { background: var(--accent-soft); border-radius: 8px; padding: 6px 10px; font-size: 16px }
+.given b { font-size: 20px }
+</style>
+  <section id="p-fill" role="tabpanel" aria-labelledby="t-fill" hidden>
+    <div class="stage">
+      <div class="card">
+        <div class="bar"><div class="seg" role="group" aria-label="Number of sets"><button id="f2" aria-pressed="false">2 sets</button><button id="f3" aria-pressed="true">3 sets</button></div>
+          <button class="btn ghost" id="fNew">New survey</button></div>
+        <p class="note" id="fStory"></p>
+        <div class="given" id="fGiven"></div>
+        <svg id="vennF" class="venn" viewBox="0 0 600 500" role="img" aria-labelledby="vennFT"><title id="vennFT">Venn diagram you are filling</title></svg>
+      </div>
+      <div class="card">
+        <p class="note">Work from the center out. Each region uses the ones above it.</p>
+        <table class="fill" id="fTable"></table>
+        <div class="row" style="margin-top:10px"><button class="btn" id="fCheck">Check my regions</button><button class="btn ghost" id="fHint">Show one step</button></div>
+        <div id="fMsg" class="msg" hidden aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+  <p class="note" style="margin-top:14px">Counts start at made-up survey numbers; change them freely.</p>
+</div>
+
+<script>
+{
+// ===== Geometry and regions =====
+const CIR = { A: [230, 200], B: [370, 200], C: [300, 320] };                       // circle centers (radius 130)
+const R = 130;                                                                     // circle radius
+const REG2 = [                                                                     // two-set regions: numeral, membership in A,B, label spot, words
+  { r: "I", p: "YN", at: [165, 200], d: "in A, not in B" }, { r: "II", p: "YY", at: [300, 205], d: "in A and B" },
+  { r: "III", p: "NY", at: [435, 200], d: "in B, not in A" }, { r: "IV", p: "NN", at: [525, 440], d: "in neither A nor B" } ];
+const REG3 = [                                                                     // three-set regions: numeral, membership in A,B,C, the 2-set region it came from
+  { r: "I", p: "YNN", par: 0, at: [175, 165] }, { r: "II", p: "YYN", par: 1, at: [300, 140] }, { r: "III", p: "NYN", par: 2, at: [425, 165] },
+  { r: "IV", p: "YNY", par: 0, at: [222, 292] }, { r: "V", p: "YYY", par: 1, at: [300, 232] }, { r: "VI", p: "NYY", par: 2, at: [378, 292] },
+  { r: "VII", p: "NNY", par: 3, at: [300, 398] }, { r: "VIII", p: "NNN", par: 3, at: [525, 440] } ];
+const TINT = ["var(--t1)", "var(--t2)", "var(--t3)", "var(--t4)"];                 // one color per 2-set region
+const words3 = (p) => p.split("").map((c, i) => (c === "Y" ? "in " : "not in ") + "ABC"[i]).join(", ");   // "in A, not in B, in C"
+
+// ===== Counts: the 2-set counts, plus how many of each also land in C =====
+let S = { two: [8, 9, 6, 5], inC: [2, 5, 3, 1], mode: 3 };                         // sample numbers (28 people)
+try { const s = JSON.parse(localStorage.getItem("venn-2-to-3")); if (s && s.two) S = s; } catch (e) { }   // remember a viewer's numbers
+const save = () => { try { localStorage.setItem("venn-2-to-3", JSON.stringify(S)); } catch (e) { } };   // quietly, where allowed
+const c3 = (i) => { const x = REG3[i]; return x.p[2] === "Y" ? S.inC[x.par] : S.two[x.par] - S.inC[x.par]; };   // a 3-set region's count
+const regs = (m) => m === 2 ? REG2 : REG3;                                          // the regions of a mode
+const cnt = (m, i) => m === 2 ? S.two[i] : c3(i);                                   // a region's count in a mode
+const total = () => S.two.reduce((a, b) => a + b, 0);                               // everyone, n(U)
+
+// ===== Drawing a Venn diagram into any of the three SVGs =====
+function inside(x, y, k) { const [cx, cy] = CIR[k]; return (x - cx) ** 2 + (y - cy) ** 2 <= R * R; }   // is a point in circle k?
+function regionAt(m, x, y) {                                                        // which region a tap landed in (null outside U)
+  if (x < 20 || x > 580 || y < 20 || y > 480) return null;
+  const p = (m === 2 ? "AB" : "ABC").split("").map(k => inside(x, y, k) ? "Y" : "N").join("");
+  return regs(m).findIndex(z => z.p === p);
+}
+function shape(p, id) {                                                             // one region as nested clips (inside) and masks (outside)
+  let inner = `<rect x="20" y="20" width="560" height="460"/>`;                     // start from the whole universal set
+  p.split("").forEach((c, i) => { const k = "ABC"[i];                               // then keep inside or outside each circle
+    inner = c === "Y" ? `<g clip-path="url(#${id}in${k})">${inner}</g>` : `<g mask="url(#${id}out${k})">${inner}</g>`; });
+  return inner;
+}
+function draw(svg, m, o = {}) {                                                     // full redraw: defs, regions, circles, labels
+  const id = svg.id;                                                                // keeps each SVG's clip ids separate
+  let defs = "<defs>";
+  for (const k of "ABC") { const [cx, cy] = CIR[k];
+    defs += `<clipPath id="${id}in${k}"><circle cx="${cx}" cy="${cy}" r="${R}"/></clipPath>`;   // inside circle k
+    defs += `<mask id="${id}out${k}"><rect x="0" y="0" width="600" height="500" fill="#fff"/><circle cx="${cx}" cy="${cy}" r="${R}" fill="#000"/></mask>`; }   // outside circle k
+  defs += "</defs>";
+  const list = regs(m);
+  const fills = list.map((z, i) => {                                                // each region's fill: tint, highlight or pick
+    const cls = (o.hl || []).includes(i) ? "reg hl" : (o.pick || []).includes(i) ? "reg pick" : "reg";
+    const tint = o.tint ? (m === 3 ? `style="fill:${TINT[z.par]};fill-opacity:${z.p[2] === "Y" ? .5 : .22}"` : `style="fill:${TINT[i]};fill-opacity:.22"`) : "";
+    return `<g class="${cls}" ${cls === "reg" ? tint : ""}>${shape(z.p, id)}</g>`; }).join("");
+  const rings = `<rect class="u" x="20" y="20" width="560" height="460" rx="6"/>` +
+    ["A", "B", "C"].map(k => `<circle class="ring" id="${k === "C" ? "ringC" : "ring" + k}" cx="${CIR[k][0]}" cy="${CIR[k][1]}" r="${R}"/>`).join("");
+  const labs = `<text class="lab" x="40" y="58">U</text><text class="lab" x="108" y="92">A</text><text class="lab" x="478" y="92">B</text><text class="lab c" x="292" y="474">C</text>`;
+  const nums = list.map((z, i) => `<text class="num" x="${z.at[0]}" y="${z.at[1] - 12}">${z.r}</text>` +
+    (o.counts === false ? "" : `<text class="cnt" x="${z.at[0]}" y="${z.at[1] + 16}">${o.values ? (o.values[i] ?? "") : cnt(m, i)}</text>`)).join("");
+  svg.innerHTML = `<title>${m}-set Venn diagram</title>${defs}${fills}${rings}${labs}${nums}`;
+  svg.classList.toggle("two", m === 2);                                             // hides circle C (with a slide) in 2-set mode
+}
+function tapPoint(svg, e) {                                                         // a pointer position in SVG units
+  const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+
+// ===== Tabs =====
+const tabs = ["t-explore", "t-shade", "t-fill"].map(i => document.getElementById(i));   // the three tab buttons
+function show(t) { tabs.forEach(b => { const on = b === t; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1;
+  document.getElementById(b.getAttribute("aria-controls")).hidden = !on; }); }
+tabs.forEach((b, i) => { b.onclick = () => show(b);                                 // click a tab
+  b.onkeydown = (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = tabs[(i + (e.key === "ArrowRight" ? 1 : 2)) % 3]; show(n); n.focus(); } }; });   // arrow keys
+
+// ===== Explore =====
+const V = document.getElementById("venn"), info = document.getElementById("info");
+let sel = null, tapped = null;                                                      // the chosen set chip; the tapped region
+function setMode(m) {                                                               // switch 2 ↔ 3 sets
+  S.mode = m; save();
+  document.getElementById("m2").setAttribute("aria-pressed", m === 2); document.getElementById("m3").setAttribute("aria-pressed", m === 3);
+  document.getElementById("tint").parentElement.style.visibility = "visible";
+  if (sel && !EXPR.find(x => x.k === sel).modes.includes(m)) sel = null;            // a 3-set-only choice ends in 2-set mode
+  tapped = null; renderExplore();
+}
+document.getElementById("m2").onclick = () => setMode(2);
+document.getElementById("m3").onclick = () => setMode(3);
+document.getElementById("tint").onchange = () => renderExplore();
+V.addEventListener("click", (e) => {                                                // tap a region: describe it
+  const p = tapPoint(V, e), i = regionAt(S.mode, p.x, p.y); if (i === null || i < 0) return;
+  tapped = i; renderExplore();
+});
+
+const EXPR = [                                                                      // sets to count: key, label, test on (a,b,c), modes
+  { k: "U", l: "n(U)", f: () => true, modes: [2, 3] },
+  { k: "A", l: "n(A)", f: (a) => a, modes: [2, 3] }, { k: "B", l: "n(B)", f: (a, b) => b, modes: [2, 3] }, { k: "C", l: "n(C)", f: (a, b, c) => c, modes: [3] },
+  { k: "AB", l: "n(A ∩ B)", f: (a, b) => a && b, modes: [2, 3] }, { k: "AuB", l: "n(A ∪ B)", f: (a, b) => a || b, modes: [2, 3] },
+  { k: "Ap", l: "n(A′)", f: (a) => !a, modes: [2, 3] }, { k: "ABp", l: "n(A ∩ B′)", f: (a, b) => a && !b, modes: [2, 3] },
+  { k: "AuBp", l: "n((A ∪ B)′)", f: (a, b) => !(a || b), modes: [2, 3] },
+  { k: "AC", l: "n(A ∩ C)", f: (a, b, c) => a && c, modes: [3] }, { k: "BC", l: "n(B ∩ C)", f: (a, b, c) => b && c, modes: [3] },
+  { k: "ABC", l: "n(A ∩ B ∩ C)", f: (a, b, c) => a && b && c, modes: [3] }, { k: "AuBuC", l: "n(A ∪ B ∪ C)", f: (a, b, c) => a || b || c, modes: [3] },
+  { k: "only", l: "A only", f: (a, b, c) => a && !b && !c, modes: [3] }, { k: "one", l: "exactly one", f: (a, b, c) => a + b + c === 1, modes: [3] },
+  { k: "two", l: "at least two", f: (a, b, c) => a + b + c >= 2, modes: [3] }, { k: "none", l: "none of the three", f: (a, b, c) => !(a || b || c), modes: [3] },
+];
+const members = (x, m) => regs(m).map((z, i) => [z, i]).filter(([z]) => x.f(...z.p.split("").map(c => c === "Y"))).map(([, i]) => i);   // regions in a set
+const sumOf = (m, ids) => ids.reduce((s, i) => s + cnt(m, i), 0);                   // add their counts
+const line = (x, m) => { const ids = members(x, m);                                // "n(A) = I + II = 8 + 9 = 17"
+  return `${x.l} = ${ids.map(i => regs(m)[i].r).join(" + ")} = ${ids.map(i => cnt(m, i)).join(" + ")} = ${sumOf(m, ids)}`; };
+const val = (k, m) => sumOf(m, members(EXPR.find(x => x.k === k), m));             // a set's count by key
+
+function renderChips() {                                                            // the set buttons for this mode
+  const ch = document.getElementById("chips");
+  ch.innerHTML = EXPR.filter(x => x.modes.includes(S.mode)).map(x => `<button aria-pressed="${sel === x.k}" data-k="${x.k}">${x.l}</button>`).join("");
+  ch.querySelectorAll("button").forEach(b => b.onclick = () => { sel = sel === b.dataset.k ? null : b.dataset.k; tapped = null; renderExplore(); });
+}
+function renderFormula() {                                                          // the sum, plus the link between modes
+  const box = document.getElementById("formula");
+  if (!sel) { box.innerHTML = `<p class="note">Choose a set above. Its regions light up and its count is built from them.</p>`; return; }
+  const x = EXPR.find(z => z.k === sel), m = S.mode;
+  let h = `<p class="formula">${line(x, m)}</p>`;
+  if (m === 3 && x.modes.includes(2)) {                                             // a set that doesn't use C: same count both ways
+    const two = members(x, 2).map(i => REG2[i].r), pieces = members(x, 2).map(i => REG3.filter(z => z.par === i).map(z => z.r).join(" + "));
+    h += `<p class="formula second">With 2 sets: ${line(x, 2)}</p>`;
+    h += `<p class="note">Circle C split ${two.map((r, i) => `${r} into ${pieces[i]}`).join(", ")}. Splitting a region doesn't add or lose anyone, so the count is the same.</p>`;
+  }
+  if (sel === "AuB") h += `<p class="note">Check with the formula: n(A) + n(B) − n(A ∩ B) = ${val("A", m)} + ${val("B", m)} − ${val("AB", m)} = ${val("AuB", m)}. The overlap was counted twice, so subtract it once.</p>`;
+  if (sel === "AuBuC") h += `<p class="note">Check with the formula: n(A) + n(B) + n(C) − n(A ∩ B) − n(A ∩ C) − n(B ∩ C) + n(A ∩ B ∩ C) = ${val("A", 3)} + ${val("B", 3)} + ${val("C", 3)} − ${val("AB", 3)} − ${val("AC", 3)} − ${val("BC", 3)} + ${val("ABC", 3)} = ${val("AuBuC", 3)}.</p>`;
+  if (sel === "Ap") h += `<p class="note">Complement: n(A′) = n(U) − n(A) = ${total()} − ${val("A", m)} = ${val("Ap", m)}.</p>`;
+  box.innerHTML = h;
+}
+function renderCounts() {                                                           // the region table (grouped by 2-set region in 3-set mode)
+  const box = document.getElementById("counts"), m = S.mode;
+  document.getElementById("countsNote").textContent = m === 2 ? `n(U) = ${total()} people in 4 regions.` : `n(U) = ${total()} people. Each 2-set region splits into "not in C" and "in C"; slide to move people across.`;
+  const stepper = (key) => `<span class="step"><button data-dec="${key}" aria-label="One fewer">−</button><button data-inc="${key}" aria-label="One more">+</button></span>`;
+  let h = `<table class="counts">`;
+  if (m === 2) REG2.forEach((z, i) => { h += `<tr><td><span class="sw" style="background:${TINT[i]}"></span><b>${z.r}</b> · ${z.d}</td><td class="n">${S.two[i]}</td><td>${stepper("2:" + i)}</td></tr>`; });
+  else REG2.forEach((z, i) => {
+    h += `<tr class="grp"><td colspan="3"><span class="sw" style="background:${TINT[i]}"></span>2-set region ${z.r} (${z.d}): ${S.two[i]}
+      <label class="split">in C: <input type="range" min="0" max="${S.two[i]}" value="${S.inC[i]}" data-split="${i}" aria-label="How many of 2-set region ${z.r} are also in C"> ${S.inC[i]}</label></td></tr>`;
+    REG3.map((y, j) => [y, j]).filter(([y]) => y.par === i).forEach(([y, j]) => {
+      h += `<tr class="piece"><td><b>${y.r}</b> · ${words3(y.p)}</td><td class="n">${c3(j)}</td><td>${stepper("3:" + j)}</td></tr>`; });
+  });
+  box.innerHTML = h + "</table>";
+  box.querySelectorAll("[data-inc],[data-dec]").forEach(b => b.onclick = () => {   // +/− on a region
+    const [mm, i] = (b.dataset.inc || b.dataset.dec).split(":").map(Number), d = b.dataset.inc ? 1 : -1;
+    if (mm === 2) { S.two[i] = Math.max(0, S.two[i] + d); S.inC[i] = Math.min(S.inC[i], S.two[i]); }   // 2-set region: keep the C part in range
+    else { const y = REG3[i]; if (c3(i) + d < 0) return; S.two[y.par] += d; if (y.p[2] === "Y") S.inC[y.par] += d; }   // a piece: its parent grows too
+    save(); renderExplore();
+  });
+  box.querySelectorAll("[data-split]").forEach(s => s.oninput = () => { S.inC[+s.dataset.split] = +s.value; save(); renderExplore(); });   // move people into C
+}
+function renderInfo() {                                                             // describe the tapped region
+  if (tapped === null) { info.textContent = "Tap a region to see who is in it."; return; }
+  const m = S.mode, z = regs(m)[tapped];
+  if (m === 2) info.textContent = `Region ${z.r}: ${z.d}. ${S.two[tapped]} people. Adding C would split it into ${REG3.filter(y => y.par === tapped).map(y => y.r).join(" and ")}.`;
+  else info.textContent = `Region ${z.r}: ${words3(z.p)}. ${c3(tapped)} people. It is the ${z.p[2] === "Y" ? "in-C" : "not-in-C"} piece of 2-set region ${REG2[z.par].r}.`;
+}
+function renderExplore() {                                                          // redraw everything on the Explore tab
+  const m = S.mode, x = sel && EXPR.find(z => z.k === sel);
+  draw(V, m, { hl: x ? members(x, m) : (tapped !== null ? [tapped] : []), tint: document.getElementById("tint").checked });
+  renderChips(); renderFormula(); renderCounts(); renderInfo();
+}
+
+// ===== Shade it =====
+const VS = document.getElementById("vennS");
+let sm = 3, sq = null, picked = [];                                                  // mode, current set, regions tapped
+function newShade() {                                                               // a random set for this mode
+  const pool = EXPR.filter(x => x.modes.includes(sm) && x.k !== "U" && x.k !== sq);
+  sq = pool[Math.floor(Math.random() * pool.length)].k; picked = [];
+  document.getElementById("sPrompt").textContent = EXPR.find(x => x.k === sq).l.replace(/^n\((.*)\)$/, "$1");   // show the set itself, without n( )
+  ["sMsg", "sCount", "sAnsMsg"].forEach(i => document.getElementById(i).hidden = true); document.getElementById("sAns").value = "";
+  drawShade();
+}
+function drawShade() { draw(VS, sm, { pick: picked }); }                             // shaded regions in the accent color
+function shadeMode(m) { sm = m; document.getElementById("s2").setAttribute("aria-pressed", m === 2); document.getElementById("s3").setAttribute("aria-pressed", m === 3); sq = null; newShade(); }
+document.getElementById("s2").onclick = () => shadeMode(2);
+document.getElementById("s3").onclick = () => shadeMode(3);
+VS.addEventListener("click", (e) => { const p = tapPoint(VS, e), i = regionAt(sm, p.x, p.y); if (i === null || i < 0) return;   // toggle a region
+  picked = picked.includes(i) ? picked.filter(j => j !== i) : [...picked, i]; drawShade(); });
+document.getElementById("sNew").onclick = newShade;
+document.getElementById("sClear").onclick = () => { picked = []; drawShade(); };
+const say = (id, good, text) => { const el = document.getElementById(id); el.hidden = false; el.className = "msg " + (good ? "good" : "bad"); el.textContent = text; };   // a result message
+document.getElementById("sCheck").onclick = () => {                                 // compare the shading
+  const x = EXPR.find(z => z.k === sq), want = members(x, sm).sort(), got = [...picked].sort();
+  const ok = want.length === got.length && want.every((v, i) => v === got[i]);
+  const names = (ids) => ids.map(i => regs(sm)[i].r).join(", ") || "none";
+  say("sMsg", ok, ok ? `Correct: ${names(want)}.` : `Not yet. You shaded ${names(got)}. ${got.filter(i => !want.includes(i)).length ? "Some of those don't belong. " : ""}${want.filter(i => !got.includes(i)).length ? "Some regions are missing." : ""}`);
+  document.getElementById("sCount").hidden = !ok;
+};
+document.getElementById("sAnsCheck").onclick = () => {                              // the count
+  const x = EXPR.find(z => z.k === sq), right = sumOf(sm, members(x, sm)), got = parseInt(document.getElementById("sAns").value);
+  say("sAnsMsg", got === right, got === right ? `Yes: ${line(x, sm)}.` : "Not yet. Add the counts in the regions you shaded.");
+};
+
+// ===== Fill from totals (center out) =====
+const VF = document.getElementById("vennF");
+let fm = 3, truth = [], mine = [], hints = 0;                                       // mode, the hidden region counts, typed values, hints used
+const ORDER3 = [4, 1, 3, 5, 0, 2, 6, 7], ORDER2 = [1, 0, 2, 3];                       // center out: V, II, IV, VI, I, III, VII, VIII
+const HOW3 = { 4: "V = n(A ∩ B ∩ C)", 1: "II = n(A ∩ B) − V", 3: "IV = n(A ∩ C) − V", 5: "VI = n(B ∩ C) − V",
+  0: "I = n(A) − II − IV − V", 2: "III = n(B) − II − V − VI", 6: "VII = n(C) − IV − V − VI", 7: "VIII = n(U) − (everything in the circles)" };
+const HOW2 = { 1: "II = n(A ∩ B)", 0: "I = n(A) − II", 2: "III = n(B) − II", 3: "IV = n(U) − I − II − III" };
+function newFill() {                                                                // random region counts, then show only the totals
+  truth = regs(fm).map(() => 1 + Math.floor(Math.random() * 9)); mine = truth.map(() => ""); hints = 0;
+  const has = (i, k) => regs(fm)[i].p["ABC".indexOf(k)] === "Y";                    // is region i in set k?
+  const n = (test) => truth.reduce((s, v, i) => s + (test(i) ? v : 0), 0);          // add the regions passing a test
+  const G = [["n(U)", n(() => true)], ["n(A)", n(i => has(i, "A"))], ["n(B)", n(i => has(i, "B"))], ["n(A ∩ B)", n(i => has(i, "A") && has(i, "B"))]];
+  if (fm === 3) G.splice(3, 0, ["n(C)", n(i => has(i, "C"))]), G.push(["n(A ∩ C)", n(i => has(i, "A") && has(i, "C"))], ["n(B ∩ C)", n(i => has(i, "B") && has(i, "C"))], ["n(A ∩ B ∩ C)", n(i => has(i, "A") && has(i, "B") && has(i, "C"))]);
+  document.getElementById("fStory").textContent = fm === 3 ? "A survey asked three yes/no questions (A, B, C). Here are its totals:" : "A survey asked two yes/no questions (A, B). Here are its totals:";
+  document.getElementById("fGiven").innerHTML = G.map(([a, b]) => `<div>${a} = <b>${b}</b></div>`).join("");
+  const order = fm === 3 ? ORDER3 : ORDER2, how = fm === 3 ? HOW3 : HOW2;
+  document.getElementById("fTable").innerHTML = `<tr><th>Region</th><th>How to find it</th><th>Count</th></tr>` +
+    order.map(i => `<tr><td><b>${regs(fm)[i].r}</b></td><td>${how[i]}</td><td><input inputmode="numeric" data-f="${i}" aria-label="Region ${regs(fm)[i].r}"></td></tr>`).join("");
+  document.querySelectorAll("[data-f]").forEach(inp => inp.oninput = () => { mine[+inp.dataset.f] = inp.value.trim(); drawFill(); });   // typed values show on the diagram
+  document.getElementById("fMsg").hidden = true; drawFill();
+}
+function drawFill() { draw(VF, fm, { values: mine }); }                              // the diagram shows what has been typed
+function fillMode(m) { fm = m; document.getElementById("f2").setAttribute("aria-pressed", m === 2); document.getElementById("f3").setAttribute("aria-pressed", m === 3); newFill(); }
+document.getElementById("f2").onclick = () => fillMode(2);
+document.getElementById("f3").onclick = () => fillMode(3);
+document.getElementById("fNew").onclick = newFill;
+document.getElementById("fCheck").onclick = () => {                                 // mark each region
+  const order = fm === 3 ? ORDER3 : ORDER2; let firstWrong = null;
+  order.forEach(i => { const inp = document.querySelector(`[data-f="${i}"]`), ok = parseInt(mine[i]) === truth[i];
+    inp.style.borderColor = mine[i] === "" ? "" : ok ? "var(--ok)" : "var(--bad)"; if (!ok && firstWrong === null) firstWrong = i; });
+  const verb = firstWrong !== null && mine[firstWrong] === "" ? "Next up" : "Start fixing at";   // a blank region is next, not wrong
+  say("fMsg", firstWrong === null, firstWrong === null ? "All regions are correct." : `${verb} region ${regs(fm)[firstWrong].r}: ${(fm === 3 ? HOW3 : HOW2)[firstWrong]}.`);
+};
+document.getElementById("fHint").onclick = () => {                                  // fill the next region, center out
+  const order = fm === 3 ? ORDER3 : ORDER2, i = order.find(j => parseInt(mine[j]) !== truth[j]); if (i === undefined) return;
+  mine[i] = String(truth[i]); document.querySelector(`[data-f="${i}"]`).value = mine[i]; drawFill();
+  say("fMsg", true, `Region ${regs(fm)[i].r} = ${truth[i]} (${(fm === 3 ? HOW3 : HOW2)[i]}).`);
+};
+
+// ===== Start =====
+setMode(S.mode || 3);                                                               // Explore in the remembered mode
+newShade();                                                                          // first shading question
+newFill();                                                                           // first survey to fill
+}
+</script>
+</body>
+</html>
