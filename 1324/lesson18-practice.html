@@ -67,6 +67,21 @@ th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--lin
 .small { font-size: 14px; color: var(--muted); }
 a.btn { text-decoration: none; display:inline-block; }
 @media print { .send { display:none; } }
+
+/* section intro (shared survey, diagram or table) and drawings */
+.intro { background:#fff; border:1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; }
+.intro ol, .intro ul { margin: 6px 0; }
+svg.venn { display:block; max-width: 340px; width: 100%; height: auto; margin: 8px 0; }
+.choice svg.venn { max-width: 230px; margin: 0; }
+table.data { width: auto; font-size: 15px; } table.data th, table.data td { padding: 4px 10px; border: 1px solid var(--line); }
+table.data td { text-align: right; } table.data thead th { background: var(--accent-soft); }
+.ans.numin { width: 160px; }
+
+/* saving */
+.bar .saved { float: right; font-weight: 500; color: var(--ok); font-size: 14px; }
+.resume { background: var(--ok-soft); border: 1px solid var(--ok); border-radius: 10px; padding: 10px 14px; margin: 10px 0; }
+.resume p { margin: 0 0 8px; } .resume .actions, .lastsum { margin-left: 0; margin-top: 10px; }
+@media (max-width: 560px) { .bar .saved { float: none; display: block; } }
 </style></head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
@@ -80,11 +95,14 @@ a.btn { text-decoration: none; display:inline-block; }
         <li>Each question is worth <strong>1 point</strong>. You have <strong>unlimited tries</strong>: keep working until you get it right. Your number of tries is recorded on your summary.</li>
         <li>Click <strong>Show hint</strong> anytime for a reminder of how to set up the problem. Hints don't cost points.</li>
         <li>When you finish, click <strong>See my score</strong>, then <strong>Email my summary</strong> to send your results to Mr. Sallay.</li>
+        <li>Your progress <strong>saves automatically</strong> in this browser. You can close the page and come back later on the same device and browser to continue.</li>
       </ul>
       <label class="namefield">Your full name (shown on your score summary): <input type="text" id="name" autocomplete="name"></label>
       <label class="namefield">Your San Jac student email (you'll get a copy of your summary): <input type="email" id="email" autocomplete="email" placeholder="your San Jac email address"></label>
       <p id="nameMsg" class="fb warn" hidden>Please enter your name and a valid email address to start.</p>
+      <div id="resume" class="resume" hidden></div>
       <button type="button" class="btn" id="start">Start practice</button>
+      <div id="lastSum" class="lastsum" hidden></div>
     </section>
     <section id="practice" hidden>
       <div class="bar" id="bar" aria-live="polite"></div>
@@ -94,7 +112,8 @@ a.btn { text-decoration: none; display:inline-block; }
     <section id="summary" hidden aria-live="polite"></section>
   </main>
 </div>
-<script>/* ===== Lesson 18: Sets — practice questions, grouped by page of the student notes ===== */
+<script>
+/* ===== Lesson 18: Sets — practice questions, grouped by page of the student notes ===== */
 const LETTERS = "abcdefghijklmnopqrstuvwxyz".split("");
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const mc = (prompt, right, wrongs, hint, solution) => {                               // build a multiple-choice question
@@ -269,6 +288,29 @@ const sample = (arr, k) => shuffle(arr).slice(0, k);                            
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);           // [a, a+1, ..., b]
 const uniq = arr => [...new Set(arr)];
 const fmtSet = arr => arr.length ? "{" + arr.join(", ") + "}" : "∅";                 // {1, 2, 3} or ∅
+const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
+const reduce = ([n, d]) => { const g = gcd(n, d) || 1; return [n / g, d / g]; };
+const fracStr = ([n, d]) => { const [a, b] = reduce([n, d]); return b === 1 ? String(a) : `${a}/${b}`; };   // 4/52 → 1/13
+// Read a typed probability: "4/52", "1/13", "0.077", "1", "0" → number value, or null if not readable
+function readFrac(raw) {
+  const s = String(raw).replace(/\s/g, "");
+  let m = s.match(/^(-?\d+)\/(\d+)$/); if (m && +m[2] !== 0) return { n: +m[1], d: +m[2] };
+  m = s.match(/^-?(\d+)?(\.\d+)?$/); if (m && s !== "" && s !== "." ) return { dec: Number(s) };
+  return null;
+}
+// Read a decimal answer: "0.4", ".4", "40%", "$1.25", "−0.65", "-$0.65", "3/8", "1,234.5" → number, or null
+function readDec(raw) {
+  let s = String(raw).replace(/[\s,$]/g, "").replace(/[−–]/g, "-"), pct = false;
+  if (s.endsWith("%")) { pct = true; s = s.slice(0, -1); }
+  let m = s.match(/^(-?\d+)\/(\d+)$/);
+  let v = m && +m[2] ? +m[1] / +m[2] : (/^-?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : null);
+  return v === null ? null : pct ? v / 100 : v;
+}
+// Read odds: "5:3", "5 to 3", "5/3" → [5, 3], or null
+function readRatio(raw) {
+  const m = String(raw).trim().match(/^(\d+)\s*(?::|to|\/)\s*(\d+)$/i);
+  return m ? [+m[1], +m[2]] : null;
+}
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // Read a typed set: "{1, 2, 3}", "1,2,3", "a b c" → sorted list of lowercase items; ∅ / { } / empty → []
@@ -282,23 +324,53 @@ const sameSet = (a, b) => { const A = readSet(Array.isArray(a) ? fmtSet(a) : a),
 
 // ---------- page state ----------
 const KEY = "math1324-practice-" + LESSON.id;                                         // attempt counter key for this lesson
-let QS = [];                                                                          // the questions on screen right now
+const SAVEKEY = KEY + "-progress", LASTKEY = KEY + "-last";                           // saved work in progress, and the last summary
+let QS = [], INTROS = [];                                                             // the questions and section intros on screen
 
-function build() {
-  QS = [];
+// Saving uses this browser's local storage. It can be blocked (private windows), so every use is wrapped in try/catch.
+const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
+let saveOK = true;
+function save() {                                                                     // called after every answer, check, or edit
+  if (!QS.length) return;
+  saveOK = store.set(SAVEKEY, { name: document.getElementById("name").value.trim(), email: document.getElementById("email").value.trim(),
+    intros: INTROS, qs: QS, savedAt: Date.now() });
+  updateBar();
+}
+
+// build(saved): show a fresh set of questions, or rebuild exactly the saved set with its progress
+function build(saved) {
+  QS = []; INTROS = [];
   const main = document.getElementById("questions"); main.innerHTML = "";
   let n = 0;
   LESSON.sections.forEach((sec, si) => {
+    const intro = saved ? (saved.intros[si] || "") : (sec.intro ? sec.intro() : "");  // shared survey/table for this section
+    INTROS.push(intro);
     const box = document.createElement("section"); box.className = "sec";
-    box.innerHTML = `<h2>${esc(sec.name)}</h2>`;
-    sec.gens.forEach(gen => {
-      let q; do { q = gen(); } while (!q); n++;                                   // retry until the question has distinct choices
-      Object.assign(q, { n, si, tries: 0, pts: 0, done: false });                     // per-question progress
+    box.innerHTML = `<h2>${esc(sec.name)}</h2>` + (intro ? `<div class="intro">${intro}</div>` : "");
+    const items = saved ? saved.qs.filter(q => q.si === si) : sec.gens;
+    items.forEach(item => {
+      let q;
+      if (saved) q = item;                                                            // saved question: same numbers and progress
+      else { do { q = item(); } while (!q); Object.assign(q, { n: n + 1, si, tries: 0, pts: 0, done: false, val: "" }); }
+      n = q.n;
       QS.push(q);
       const card = document.createElement("div"); card.className = "q"; card.id = "q" + n;
       const input = q.kind === "mc"
         ? `<div class="choices" role="radiogroup" aria-label="Choices for question ${n}">` + q.choices.map((c, i) =>
             `<label class="choice"><input type="radio" name="c${n}" value="${i}"> <span>${c}</span></label>`).join("") + `</div>`
+        : q.kind === "frac"
+        ? `<div class="setin"><label>Answer: <input type="text" class="ans numin" autocomplete="off" placeholder="e.g. 4/52"></label></div>
+           <p class="fmt">Type a fraction like 4/52 (it doesn't need to be reduced) or a decimal to at least 3 places.</p>`
+        : q.kind === "dec"
+        ? `<div class="setin"><label>Answer: <input type="text" class="ans numin" autocomplete="off" placeholder="${q.ph || "e.g. 0.25"}"></label></div>
+           <p class="fmt">${q.note || "Type a decimal (or a percent like 25%)."}</p>`
+        : q.kind === "ratio"
+        ? `<div class="setin"><label>Answer: <input type="text" class="ans numin" autocomplete="off" placeholder="e.g. 5:3"></label></div>
+           <p class="fmt">Type odds as two whole numbers, like 5:3 or 5 to 3.</p>`
+        : q.kind === "num"
+        ? `<div class="setin"><label>Answer: <input type="text" inputmode="numeric" class="ans numin" autocomplete="off" placeholder="a number"></label></div>`
         : `<div class="setin"><label>Answer: <input type="text" class="ans" autocomplete="off" spellcheck="false" placeholder="e.g. {1, 2, 3}"></label>
              <button type="button" class="empty" title="Insert the empty set">∅</button></div>
            <p class="fmt">Type the elements separated by commas, like {a, b, c}. Order doesn't matter. Use ∅ for the empty set.</p>`;
@@ -308,17 +380,34 @@ function build() {
         <div class="fb" aria-live="polite"></div>`;
       box.appendChild(card);
       const empty = card.querySelector(".empty");
-      if (empty) empty.onclick = () => { card.querySelector(".ans").value = "∅"; };
+      if (empty) empty.onclick = () => { card.querySelector(".ans").value = "∅"; q.val = "∅"; save(); };
       card.querySelector(".hintbtn").onclick = e => {                                  // hints are free
         const h = card.querySelector(".hint"); h.hidden = !h.hidden;
         e.target.textContent = h.hidden ? "Show hint" : "Hide hint"; e.target.setAttribute("aria-expanded", String(!h.hidden));
       };
       card.querySelector(".check").onclick = () => check(q, card);
-      card.querySelectorAll("input").forEach(inp => inp.addEventListener("keydown", ev => { if (ev.key === "Enter") check(q, card); }));
+      card.querySelectorAll("input").forEach(inp => {
+        inp.addEventListener("keydown", ev => { if (ev.key === "Enter") check(q, card); });
+        inp.addEventListener(inp.type === "radio" ? "change" : "input", () => { q.val = inp.type === "radio" ? inp.value : inp.value; save(); });   // remember what they typed or picked
+      });
+      restoreCard(q, card);
     });
     main.appendChild(box);
   });
-  updateBar();
+  save();
+}
+
+// Put a saved question back the way the student left it
+function restoreCard(q, card) {
+  if (q.val !== "" && q.val !== undefined) {
+    if (q.kind === "mc") { const r = card.querySelector(`input[type=radio][value="${q.val}"]`); if (r) r.checked = true; }
+    else card.querySelector(".ans").value = q.val;
+  }
+  const fb = card.querySelector(".fb");
+  if (q.done) {
+    fb.className = "fb good"; fb.innerHTML = `Correct! (+1 point, ${q.tries} ${q.tries === 1 ? "try" : "tries"})`;
+    card.classList.add("right"); card.querySelectorAll("input, .check, .empty").forEach(el => el.disabled = true);
+  } else if (q.tries) { fb.className = "fb warn"; fb.innerHTML = `Not quite (${q.tries} ${q.tries === 1 ? "try" : "tries"} so far). Keep going. Need a reminder? Use <em>Show hint</em>.`; }
 }
 
 function check(q, card) {
@@ -329,6 +418,23 @@ function check(q, card) {
     const sel = card.querySelector("input[type=radio]:checked");
     if (!sel) { fb.className = "fb warn"; fb.textContent = "Choose an answer first."; return; }
     ok = q.choices[+sel.value] === q.choices[q.answer];
+  } else if (q.kind === "frac") {
+    const v = readFrac(card.querySelector(".ans").value), [n, d] = q.answer;
+    if (!v) { fb.className = "fb warn"; fb.textContent = "Type a fraction like 3/8, or a decimal."; return; }
+    const p = n / d;                                                                    // equivalent fraction, or decimal to 3 places
+    ok = v.dec === undefined ? v.n * d === n * v.d : Math.abs(v.dec - p) < 0.0006 && (p >= 0.01 || Math.abs(v.dec - p) <= p * 0.01);
+  } else if (q.kind === "dec") {
+    const v = readDec(card.querySelector(".ans").value);
+    if (v === null) { fb.className = "fb warn"; fb.textContent = "Type a number (a decimal, a percent, or a dollar amount)."; return; }
+    ok = Math.abs(v - q.answer) <= (q.tol ?? 0.0006);
+  } else if (q.kind === "ratio") {
+    const v = readRatio(card.querySelector(".ans").value), [m, n] = q.answer;
+    if (!v) { fb.className = "fb warn"; fb.textContent = "Type odds like 5:3 or 5 to 3."; return; }
+    ok = v[0] * n === m * v[1] && v[1] > 0;                                           // equivalent odds (10:6 = 5:3)
+  } else if (q.kind === "num") {
+    const raw = card.querySelector(".ans").value.replace(/,/g, "").trim();            // allow 1,289 style commas
+    if (!/^-?\d+(\.\d+)?$/.test(raw)) { fb.className = "fb warn"; fb.textContent = "Type a number."; return; }
+    ok = Number(raw) === q.answer;
   } else {
     const raw = card.querySelector(".ans").value;
     if (!raw.trim()) { fb.className = "fb warn"; fb.textContent = "Type an answer first (use ∅ for the empty set)."; return; }
@@ -343,12 +449,12 @@ function check(q, card) {
     fb.className = "fb warn";                                                          // no limit: keep trying
     fb.innerHTML = `Not quite (try ${q.tries}). Check your work and try again. Need a reminder? Use <em>Show hint</em>.`;
   }
-  updateBar();
+  save();
 }
 
 function updateBar() {
   const done = QS.filter(q => q.done).length;
-  document.getElementById("bar").textContent = `${done} of ${QS.length} correct`;
+  document.getElementById("bar").innerHTML = `${done} of ${QS.length} correct <span class="saved">${saveOK ? "✓ Progress saved on this device" : "⚠ This browser isn't saving progress (private window?)"}</span>`;
 }
 
 function finish() {
@@ -356,12 +462,20 @@ function finish() {
   if (left && !confirm(`You have ${left} question${left > 1 ? "s" : ""} not answered correctly yet. They will count as 0. See your score anyway?`)) return;
   const name = document.getElementById("name").value.trim(), email = document.getElementById("email").value.trim();
   let attempt = 1; try { attempt = +(localStorage.getItem(KEY) || 0) + 1; localStorage.setItem(KEY, attempt); } catch (e) {}
+  const when = new Date().toLocaleString([], { dateStyle: "long", timeStyle: "short" });
+  store.set(LASTKEY, { name, email, attempt, when, qs: QS });                         // keep the summary so it can be reopened
+  store.del(SAVEKEY);                                                                 // the attempt is finished: no more work in progress
+  showSummary({ name, email, attempt, when, qs: QS });
+}
+
+// Draw the summary screen from saved data (used right after finishing and when reopening the last summary)
+function showSummary({ name, email, attempt, when, qs }) {
+  const QS = qs;
   const total = QS.reduce((s, q) => s + q.pts, 0), pct = Math.round((total / QS.length) * 1000) / 10;
   const rows = LESSON.sections.map((sec, si) => {
     const qs = QS.filter(q => q.si === si), p = qs.reduce((s, q) => s + q.pts, 0);
     return `<tr><th scope="row">${esc(sec.name)}</th><td>${p} / ${qs.length}</td></tr>`;
   }).join("");
-  const when = new Date().toLocaleString([], { dateStyle: "long", timeStyle: "short" });
   const totalTries = QS.reduce((s, q) => s + q.tries, 0);
   const triesTxt = q => q.done ? `${q.tries} ${q.tries === 1 ? "try" : "tries"}` : (q.tries ? `not finished (${q.tries} wrong)` : "not attempted");
   // one box per question: its number and how many tries it took (green = 1 try, gold = 2–3, orange = 4+, red = not correct)
@@ -373,7 +487,7 @@ function finish() {
     ...LESSON.sections.map((sec, si) => { const qs = QS.filter(q => q.si === si); return `- ${sec.name}: ${qs.reduce((s, q) => s + q.pts, 0)} / ${qs.length}`; }),
     ``, `Tries per question:`, ...QS.map(q => `Q${q.n}: ${triesTxt(q)}`)].join("\n");
   const mail = `mailto:${TEACHER_EMAIL}?cc=${encodeURIComponent(email)}&subject=${encodeURIComponent(`Math 1324 ${LESSON.title} practice: ${name} (${pct}%)`)}&body=${encodeURIComponent(text)}`;
-  document.getElementById("practice").hidden = true;
+  document.getElementById("practice").hidden = true; document.getElementById("intro").hidden = true;
   const s = document.getElementById("summary"); s.hidden = false;
   s.innerHTML = `<div class="sumcard">
       <p class="kicker">Math 1324 · Alternative assignment</p>
@@ -406,11 +520,38 @@ function finish() {
 }
 
 function restart() {
+  store.del(SAVEKEY);
   document.getElementById("summary").hidden = true; document.getElementById("practice").hidden = false;
   build(); window.scrollTo(0, 0);
 }
 
-// Start: the student's name is required so it shows on the summary
+// ---------- start screen: new attempt, continue saved work, or reopen the last summary ----------
+const saved = store.get(SAVEKEY), last = store.get(LASTKEY);
+if (saved && saved.qs && saved.qs.length) {
+  document.getElementById("name").value = saved.name || ""; document.getElementById("email").value = saved.email || "";
+  const done = saved.qs.filter(q => q.done).length;
+  const r = document.getElementById("resume"); r.hidden = false;
+  r.innerHTML = `<p><strong>Welcome back!</strong> You have saved progress from ${new Date(saved.savedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}: <strong>${done} of ${saved.qs.length} correct</strong>.</p>
+    <div class="actions"><button type="button" class="btn" id="continueBtn">Continue where I left off</button>
+    <button type="button" class="btn ghost" id="overBtn">Start over with new questions</button></div>`;
+  document.getElementById("start").hidden = true;
+  document.getElementById("continueBtn").onclick = () => {
+    document.getElementById("intro").hidden = true; document.getElementById("practice").hidden = false; build(saved);
+  };
+  document.getElementById("overBtn").onclick = () => {
+    if (!confirm("Start over? Your saved progress on this lesson will be erased and you'll get new questions.")) return;
+    store.del(SAVEKEY); r.hidden = true; document.getElementById("start").hidden = false;
+  };
+} else if (last && last.name) {
+  document.getElementById("name").value = last.name; document.getElementById("email").value = last.email || "";
+}
+if (last && last.qs) {                                                               // let students reopen their last score (e.g. to email it)
+  const l = document.getElementById("lastSum"); l.hidden = false;
+  l.innerHTML = `<button type="button" class="btn ghost" id="lastBtn">View my last score summary (${esc(last.when)})</button>`;
+  document.getElementById("lastBtn").onclick = () => showSummary(last);
+}
+
+// Start: the student's name and email are required so they show on the summary
 document.getElementById("start").onclick = () => {
   const name = document.getElementById("name"), email = document.getElementById("email");
   const okEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim());          // simple check for name@school.edu
